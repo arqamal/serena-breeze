@@ -2777,7 +2777,8 @@ const TEXTO_HISTORIAL = {
   'reunion:convocar': 'Reunión convocada', 'reunion:cerrar': 'Reunión celebrada', 'reunion:punto': 'Reunión: punto tratado',
   'reunion:enviar': 'Acta enviada', 'reunion:acta': 'Acta guardada', 'reunion:editar': 'Reunión cambiada', 'reunion:anular': 'Reunión anulada',
   'df:importar': 'Acta de la DF', 'df:editar': 'Cambio', 'df:ejecutado': 'Marcado ejecutado', 'df:reabrir': 'Vuelve a pendiente',
-  'df:comentar': 'Comentario', 'df:borrar_comentario': 'Comentario quitado', 'df:borrar': 'Borrado', 'df:deshacer': 'Deshecho', 'df:rehacer': 'Rehecho'
+  'df:comentar': 'Comentario', 'df:borrar_comentario': 'Comentario quitado', 'df:borrar': 'Borrado', 'df:deshacer': 'Deshecho', 'df:rehacer': 'Rehecho',
+  'df_acta:importar': 'Acta importada', 'df_acta:pdf': 'PDF del acta guardado', 'df_acta:pdf_fallido': 'PDF del acta NO guardado'
 };
 let NUM_HISTORIAL = 0;
 async function cargarHistorial(id) {
@@ -2988,6 +2989,8 @@ const MENSAJES_DF = {
   obra_repetida: 'El acta trae la misma obra dos veces ({d}).',
   falta_estructura: 'Falta preparar la Sheet: hay que ejecutar crearEstructuraObras() en Apps Script.',
   formato_invalido: 'Ese archivo no es un PDF.',
+  falta_carpeta: 'Falta la carpeta de actas en _config (id_carpeta_actas): hay que ejecutar crearCarpetasDrive() en Apps Script.',
+  archivo_grande: 'El PDF es demasiado grande (máximo 20 MB).',
   falta_carpeta_df: 'Falta la carpeta «Decisiones DF» en _config: hay que ejecutar crearCarpetasDrive() en Apps Script.',
   error_drive: 'Drive no ha respondido bien'
 };
@@ -3423,7 +3426,9 @@ async function aplicarImportarDF() {
   }
   cerrarDlg();
   await trasDF(`${nActa(I.acta.numero)} importada: ${plural(r.nuevos, 'punto nuevo', 'puntos nuevos')} y ${plural(r.enlazados, 'que ya estaba', 'que ya estaban')} (${plural(r.con_cambios, 'con cambios', 'con cambios')}).` +
-    (r.pdf === false ? ' El PDF no se ha podido guardar: súbelo desde «Actas».' : ''));
+    (r.pdf === true ? ' PDF guardado en Drive.' : r.pdf === false ? ' El PDF NO se ha guardado: súbelo desde «Actas».' : ' Sin PDF: se puede subir desde «Actas».'));
+  // Que no pase desapercibido: el acta está importada, pero sin su PDF
+  if (r.pdf === false) alert('El acta se ha importado, pero el PDF no se ha podido guardar en Drive' + (r.pdf_error ? ' (' + r.pdf_error + ')' : '') + '.\n\nSúbelo desde «Actas» → «Subir el PDF».');
 }
 
 // ── BD Decisiones DF (fuente de NotebookLM) ──
