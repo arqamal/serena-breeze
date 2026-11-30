@@ -46,7 +46,7 @@
 
   main { max-width: 1080px; margin: 0 auto; padding: 40px 48px 80px; }
 
-  /* ── PESTAÑAS DE VISTA (Formulario / Reunión) ── */
+  /* ── PESTAÑAS DE VISTA (Formulario / Reunión / Transcripción) ── */
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; }
   .view-tabs { display: flex; border: 1px solid var(--border); width: fit-content; }
   .view-tab { font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; padding: 12px 28px; cursor: pointer; background: var(--white); color: var(--slate-gray); border: none; border-right: 1px solid var(--border); transition: all .15s; }
@@ -63,6 +63,7 @@
   .finput:focus { border-color: var(--black); }
   .finput::placeholder { color: var(--mid); }
   textarea.finput { resize: vertical; min-height: 120px; line-height: 1.6; }
+  select.finput { -webkit-appearance: menulist; appearance: auto; cursor: pointer; }
 
   /* ── GRUPOS DE BOTONES ── */
   .btn-group { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px; }
@@ -100,6 +101,7 @@
   .acciones-topbar .refresh-btn:last-child { border-right: none; }
   .refresh-btn { font-family: 'Oswald', sans-serif; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; padding: 11px 18px; background: transparent; color: var(--slate-gray); border: none; transition: all .15s; }
   .refresh-btn:hover { background: var(--off-white); color: var(--black); }
+  .refresh-btn:disabled { opacity: .5; cursor: not-allowed; }
   .refresh-btn.activo-historico { background: var(--black); color: white; }
   .check-seguimiento { display: inline-flex; align-items: center; gap: 10px; font-family: 'Roboto', sans-serif; font-size: 13px; color: var(--text); cursor: pointer; user-select: none; }
   .check-seguimiento input { position: absolute; opacity: 0; width: 0; height: 0; }
@@ -108,7 +110,7 @@
   .check-box::after { content: ''; width: 4px; height: 8px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); opacity: 0; }
   .check-seguimiento input:checked + .check-box::after { opacity: 1; }
   .check-seguimiento:hover .check-box { border-color: var(--black); }
-  #reunion-loading, #reunion-empty { font-family: 'Roboto', sans-serif; font-size: 13px; color: var(--slate-gray); padding: 28px; text-align: center; border: 1px solid var(--border); display: none; }
+  #reunion-loading, #reunion-empty, #prop-loading, #prop-empty { font-family: 'Roboto', sans-serif; font-size: 13px; color: var(--slate-gray); padding: 28px; text-align: center; border: 1px solid var(--border); display: none; }
 
   .reunion-filtros { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; margin-bottom: 28px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
   .filtro-group { display: flex; flex-direction: column; gap: 9px; }
@@ -155,8 +157,38 @@
   .btn-danger:hover { background: #FBE3E1; border-color: #C0392B; }
   .btn-danger:disabled { opacity: .55; cursor: not-allowed; }
 
+  /* ── VISTA TRANSCRIPCIÓN ── */
+  .tx-bloque { margin-bottom: 56px; }
+  .tx-titulo { font-family: 'Oswald', sans-serif; font-size: 15px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--black); margin-bottom: 20px; }
+  .tx-cabecera-propuestas { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .tx-cabecera-propuestas .tx-titulo { margin-bottom: 0; }
+  .tx-info { font-family: 'Roboto', sans-serif; font-size: 11px; color: var(--slate-gray); }
+  .tx-info.error { color: #C0392B; }
+  .tx-hablantes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .tx-hablante { display: flex; align-items: center; gap: 10px; }
+  .tx-hablante span { font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: .5px; color: var(--slate-gray); min-width: 84px; }
+  .tx-hablante .finput { padding: 9px 12px; }
+  #tx-texto { min-height: 220px; font-size: 13px; }
+  input[type="file"].finput { padding: 9px 12px; cursor: pointer; }
+  .tx-footer { justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .tx-estado { font-family: 'Roboto', sans-serif; font-size: 12px; color: var(--slate-gray); line-height: 1.6; }
+  .tx-estado.error { color: #C0392B; }
+  .tx-estado.ok { color: #2d7a2d; }
+  .tx-otras-fechas { font-family: 'Roboto', sans-serif; font-size: 12px; color: var(--slate-gray); margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tx-otras-fechas:empty { display: none; }
+  .prop-actual { background: var(--off-white); border: 1px solid var(--border); padding: 10px 14px; font-family: 'Roboto', sans-serif; font-size: 12px; color: var(--slate-gray); line-height: 1.6; margin-bottom: 16px; }
+  .prop-actual b { color: var(--text); font-weight: 400; }
+  .prop-aviso { font-family: 'Roboto', sans-serif; font-size: 12px; color: #C0392B; margin-bottom: 12px; }
+  .prop-evidencia { margin-top: 16px; font-family: 'Roboto', sans-serif; font-size: 12px; color: var(--slate-gray); }
+  .prop-evidencia summary { cursor: pointer; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; }
+  .prop-evidencia blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 2px solid var(--border); font-style: italic; white-space: pre-wrap; line-height: 1.6; }
+  .tema-badge.nuevo-tag { color: #1F7A5C; border-color: #B7E0CF; background: #E8F7F0; }
+  .prop-botones { display: flex; align-items: center; gap: 12px; }
+
   @media (max-width: 768px) {
     main { padding-left: 24px; padding-right: 24px; }
+    .view-tabs { width: 100%; }
+    .view-tab { flex: 1; padding: 12px 8px; letter-spacing: 1px; font-size: 11px; }
   }
 </style>
 </head>
@@ -193,6 +225,7 @@
       <div class="view-tabs">
         <button type="button" class="view-tab active" id="tab-formulario" data-view="formulario">Nuevo tema</button>
         <button type="button" class="view-tab" id="tab-reunion" data-view="reunion" style="display:none;">Reunión</button>
+        <button type="button" class="view-tab" id="tab-transcripcion" data-view="transcripcion" style="display:none;">Transcripción</button>
       </div>
       <div class="acciones-topbar">
         <button type="button" class="refresh-btn" id="btnRecargarTemas" style="display:none;">↻ Recargar</button>
@@ -327,6 +360,59 @@
 
     </div>
 
+    <!-- ══════════════ VISTA: TRANSCRIPCIÓN ══════════════ -->
+    <div id="view-transcripcion" style="display:none;">
+
+      <div class="tx-bloque">
+        <div class="tx-titulo">1 · Procesar transcripción</div>
+        <div class="form-row">
+          <div class="form-row-split">
+            <div class="fgroup">
+              <label class="flabel" for="tx-fecha">Fecha de la reunión <span class="req">*</span></label>
+              <input class="finput" id="tx-fecha" type="date">
+            </div>
+            <div class="fgroup">
+              <label class="flabel" for="tx-archivo">Archivo (.txt o .json de ElevenLabs)</label>
+              <input class="finput" id="tx-archivo" type="file" accept=".txt,.json,.md,.srt,.vtt,text/plain,application/json">
+            </div>
+          </div>
+          <div class="fgroup">
+            <label class="flabel" for="tx-texto">Transcripción <span class="req">*</span></label>
+            <textarea class="finput" id="tx-texto" placeholder="Pega aquí la transcripción o carga el archivo…"></textarea>
+            <div class="tx-info" id="tx-info"></div>
+          </div>
+          <div class="fgroup" id="tx-hablantes-wrap" style="display:none;">
+            <label class="flabel">Hablantes detectados — opcional: pon el nombre de cada uno</label>
+            <div class="tx-hablantes" id="tx-hablantes"></div>
+          </div>
+          <div class="fgroup">
+            <label class="flabel" for="tx-notas">Notas para Claude (opcional)</label>
+            <input class="finput" id="tx-notas" type="text" placeholder="Asistentes, contexto, algo que deba saber…">
+          </div>
+        </div>
+        <div class="form-footer tx-footer">
+          <div class="tx-estado" id="tx-estado"></div>
+          <button type="button" class="btn-submit" id="btnProcesarTx">Analizar con Claude</button>
+        </div>
+      </div>
+
+      <div class="tx-bloque">
+        <div class="tx-cabecera-propuestas">
+          <div class="tx-titulo" id="prop-titulo">2 · Revisar propuestas</div>
+          <div class="acciones-topbar">
+            <button type="button" class="refresh-btn" id="btnRecargarPropuestas">↻ Recargar</button>
+            <button type="button" class="refresh-btn" id="btnAceptarTodas">Aceptar todas</button>
+            <button type="button" class="refresh-btn" id="btnActaFecha">Generar y enviar acta</button>
+          </div>
+        </div>
+        <div class="tx-otras-fechas" id="tx-otras-fechas"></div>
+        <div id="prop-loading">Cargando propuestas…</div>
+        <div id="prop-empty">No hay propuestas pendientes de revisar para esta fecha.</div>
+        <div id="prop-lista"></div>
+      </div>
+
+    </div>
+
   </main>
 
 </div>
@@ -339,10 +425,11 @@
 
 <script>
 // ─── CONFIGURACIÓN ──────────────────────────────────────────────────
-// LOGIN_URL: login centralizado (AuthUsuarios.gs).
 // REUNIONES_URL: Cloudflare Worker — login propio (no pasa por
 // AuthUsuarios.gs) + submit_tema, listar_temas, guardar_acta, borrar_tema,
-// listar_historico, reabrir_tema (todo lo interactivo).
+// listar_historico, reabrir_tema y las de transcripción
+// (procesar_transcripcion, listar_propuestas, aceptar_propuestas,
+// descartar_propuesta).
 // REUNIONES_ACTA_URL: Apps Script — SOLO generar_acta_manual, porque envía
 // Gmail y genera el PDF, algo que un Worker no puede hacer.
 const REUNIONES_URL = 'https://reuniones-worker.arquitectura-90b.workers.dev';
@@ -355,11 +442,12 @@ const CLAVE_TOKEN_SESION = 'amal_token_reuniones';
 const AREAS_ORDEN = ['Planificación', 'Oficina Técnica y Diseño', 'Pedidos', 'Postventa', 'Otros'];
 const OBRAS_ORDEN = ['1SV', '2SV', '1SB', '2SB', '3SB', '4SB', 'General'];
 const PRIORIDAD_RANK = { 'Alta': 0, 'Media': 1, 'Baja': 2 };
+const MAX_CARACTERES_TRANSCRIPCION = 400000;
 
 let SESSION_USUARIO = null;              // usuario de login — para generar_acta_manual (Apps Script)
 let SESSION_NOMBRE = null;               // nombre para mostrar y para el acta/email
 let SESSION_TOKEN = null;                // token del Worker — va en cada llamada a REUNIONES_URL
-let SESSION_REUNIONES_EDITA_ACTA = false; // si puede entrar en la pestaña Reunión
+let SESSION_REUNIONES_EDITA_ACTA = false; // si puede entrar en las pestañas Reunión y Transcripción
 
 // Valor seleccionado en cada grupo de botones del formulario
 const btnGroupValues = { obra: null, area: null, prioridad: null, requiereDecision: null };
@@ -407,6 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('app-wrapper').style.display = 'block';
     if (SESSION_REUNIONES_EDITA_ACTA) {
       document.getElementById('tab-reunion').style.display = '';
+      document.getElementById('tab-transcripcion').style.display = '';
     }
     sendHeight();
   }
@@ -455,17 +544,21 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ── PESTAÑAS DE VISTA ──────────────────────────────────
+  const VISTAS = ['formulario', 'reunion', 'transcripcion'];
+
   document.querySelectorAll('.view-tab').forEach(tab => {
     tab.addEventListener('click', () => {
       document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
       const view = tab.dataset.view;
-      document.getElementById('view-formulario').style.display = view === 'formulario' ? 'block' : 'none';
-      document.getElementById('view-reunion').style.display = view === 'reunion' ? 'block' : 'none';
-      document.getElementById('btnRecargarTemas').style.display = view === 'reunion' ? '' : 'none';
-      document.getElementById('btnHistorico').style.display = view === 'reunion' ? '' : 'none';
-      document.getElementById('btnGenerarActa').style.display = view === 'reunion' ? '' : 'none';
+      VISTAS.forEach(v => {
+        document.getElementById('view-' + v).style.display = view === v ? 'block' : 'none';
+      });
+      ['btnRecargarTemas', 'btnHistorico', 'btnGenerarActa'].forEach(id => {
+        document.getElementById(id).style.display = view === 'reunion' ? '' : 'none';
+      });
       if (view === 'reunion') cargarTemas();
+      if (view === 'transcripcion') entrarTranscripcion();
       sendHeight();
     });
   });
@@ -978,6 +1071,540 @@ document.addEventListener('DOMContentLoaded', () => {
       alert('No se pudo reabrir el tema.\n\n' + err.message);
     }
   }
+
+  // ── VISTA TRANSCRIPCIÓN ──────────────────────────────
+  // Flujo: transcripción → Claude (en el Worker) → propuestas en la pestaña
+  // "Propuestas" de la Sheet → aquí se revisan → Aceptar escribe en "Datos"
+  // con la fecha de la reunión → "Generar y enviar acta" de esa fecha.
+  // Nada entra en el acta hasta que se acepta.
+
+  const MOTIVOS_TX = {
+    falta_api_key: 'Falta configurar la clave de la API de Claude en el Worker (ANTHROPIC_API_KEY).',
+    fecha_invalida: 'La fecha de la reunión no es válida.',
+    transcripcion_corta: 'La transcripción es demasiado corta.',
+    transcripcion_larga: 'La transcripción es demasiado larga (máx. 400.000 caracteres). Divídela en dos partes.',
+    sin_permiso: 'Tu usuario no tiene permiso de moderador de reuniones.',
+    sin_acceso: 'Tu usuario no tiene acceso al sistema de reuniones.',
+    token_invalido: 'La sesión ha caducado. Cierra sesión y vuelve a entrar.',
+    no_encontrada: 'La propuesta ya no existe.',
+    ya_revisada: 'Esta propuesta ya se había aceptado o descartado (¿otra pestaña abierta?).',
+    tema_no_encontrado: 'El tema del orden del día ya no existe (se borró).',
+    tema_vacio: 'El título del tema nuevo no puede estar vacío.',
+    estado_invalido: 'Estado no válido.'
+  };
+  const motivoTexto = (data) => MOTIVOS_TX[data.motivo] || data.detalle || data.motivo || 'Error desconocido';
+
+  let propuestasActuales = [];
+  let hablantesNombres = {};   // etiqueta original (speaker_0…) → nombre escrito por el usuario
+  let txEnCurso = false;
+
+  const pad2 = n => String(n).padStart(2, '0');
+  function hoyIso() {
+    const d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function isoADisplay(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : String(iso || '');
+  }
+
+  function entrarTranscripcion() {
+    const f = document.getElementById('tx-fecha');
+    if (!f.value) f.value = hoyIso();
+    cargarPropuestas();
+  }
+
+  document.getElementById('tx-fecha').addEventListener('change', () => cargarPropuestas());
+  document.getElementById('btnRecargarPropuestas').addEventListener('click', () => cargarPropuestas());
+
+  // ── Carga del archivo ──
+  document.getElementById('tx-archivo').addEventListener('change', async (e) => {
+    const archivo = e.target.files && e.target.files[0];
+    if (!archivo) return;
+    try {
+      const contenido = await archivo.text();
+      let texto = contenido;
+      const pareceJson = /\.json$/i.test(archivo.name) || /^\s*[\[{]/.test(contenido);
+      if (pareceJson) {
+        try {
+          const convertido = jsonATranscripcion(JSON.parse(contenido));
+          if (convertido.trim()) texto = convertido;
+        } catch (_) { /* no es JSON válido: se usa el texto tal cual */ }
+      }
+      document.getElementById('tx-texto').value = texto;
+      actualizarInfoTranscripcion();
+    } catch (err) {
+      alert('No se pudo leer el archivo.\n\n' + err.message);
+    }
+  });
+
+  // ElevenLabs Speech-to-Text devuelve { text, words:[{ text, type, speaker_id, start }] }
+  // (o { transcripts:[…] } si es multicanal). Se convierte a líneas
+  // "[mm:ss] speaker_N: …" agrupando palabras seguidas del mismo hablante.
+  // También acepta una lista de segmentos [{ speaker, text }].
+  function jsonATranscripcion(obj) {
+    const lineas = [];
+    if (Array.isArray(obj)) {
+      obj.forEach(s => {
+        if (s && typeof s.text === 'string') lineas.push((s.speaker || s.speaker_id ? (s.speaker || s.speaker_id) + ': ' : '') + s.text.trim());
+      });
+      return lineas.join('\n');
+    }
+    const fuentes = Array.isArray(obj.transcripts) ? obj.transcripts : [obj];
+    fuentes.forEach(t => {
+      if (Array.isArray(t.words) && t.words.length) {
+        let hablante = null, buffer = '', inicio = 0;
+        const volcar = () => {
+          const limpio = buffer.replace(/\s+/g, ' ').trim();
+          if (limpio) lineas.push('[' + tiempo(inicio) + '] ' + (hablante || 'speaker') + ': ' + limpio);
+        };
+        t.words.forEach(w => {
+          if (!w || w.type === 'audio_event') return;
+          const sp = w.speaker_id || hablante || 'speaker_0';
+          if (w.type !== 'spacing' && sp !== hablante) {
+            volcar();
+            hablante = sp; buffer = ''; inicio = Number(w.start) || 0;
+          }
+          buffer += w.text || '';
+        });
+        volcar();
+      } else if (typeof t.text === 'string') {
+        lineas.push(t.text);
+      }
+    });
+    return lineas.join('\n');
+  }
+
+  function tiempo(seg) {
+    seg = Math.floor(seg);
+    const h = Math.floor(seg / 3600), m = Math.floor((seg % 3600) / 60), s = seg % 60;
+    return (h ? h + ':' + pad2(m) : m) + ':' + pad2(s);
+  }
+
+  // ── Hablantes ──
+  const REGEX_HABLANTE = /(?:^|\n)[ \t]*(?:\[[\d:.]+\][ \t]*)?((?:speaker|hablante|locutor)[ _]?\d+)[ \t]*:/gi;
+  let temporizadorInfo = null;
+  document.getElementById('tx-texto').addEventListener('input', () => {
+    clearTimeout(temporizadorInfo);
+    temporizadorInfo = setTimeout(actualizarInfoTranscripcion, 400);
+  });
+
+  function actualizarInfoTranscripcion() {
+    const texto = document.getElementById('tx-texto').value;
+    const info = document.getElementById('tx-info');
+    const n = texto.trim().length;
+    info.classList.toggle('error', n > MAX_CARACTERES_TRANSCRIPCION);
+    info.textContent = n
+      ? n.toLocaleString('es-ES') + ' caracteres' + (n > MAX_CARACTERES_TRANSCRIPCION ? ' — demasiado larga, divídela en dos partes' : '')
+      : '';
+
+    const etiquetas = [];
+    const vistas = new Set();
+    let m;
+    REGEX_HABLANTE.lastIndex = 0;
+    while ((m = REGEX_HABLANTE.exec(texto)) !== null) {
+      const clave = m[1].toLowerCase().replace(/[ _]/g, '');
+      if (!vistas.has(clave)) { vistas.add(clave); etiquetas.push(m[1]); }
+      if (etiquetas.length > 20) break;
+    }
+    const wrap = document.getElementById('tx-hablantes-wrap');
+    const cont = document.getElementById('tx-hablantes');
+    cont.innerHTML = '';
+    wrap.style.display = etiquetas.length ? '' : 'none';
+    etiquetas.forEach(et => {
+      const div = document.createElement('div');
+      div.className = 'tx-hablante';
+      div.innerHTML = '<span>' + escapeHtml(et) + '</span><input class="finput" type="text" placeholder="Nombre">';
+      const input = div.querySelector('input');
+      input.value = hablantesNombres[et] || '';
+      input.addEventListener('input', () => { hablantesNombres[et] = input.value.trim(); });
+      cont.appendChild(div);
+    });
+    sendHeight();
+  }
+
+  function aplicarNombresHablantes(texto) {
+    Object.keys(hablantesNombres).forEach(et => {
+      const nombre = hablantesNombres[et];
+      if (!nombre) return;
+      const etRegex = et.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp('(^|\\n)([ \\t]*(?:\\[[\\d:.]+\\][ \\t]*)?)' + etRegex + '([ \\t]*:)', 'gi');
+      texto = texto.replace(re, (_, a, b, c) => a + b + nombre + c);
+    });
+    return texto;
+  }
+
+  // ── Procesar ──
+  document.getElementById('btnProcesarTx').addEventListener('click', procesarTranscripcion);
+
+  async function procesarTranscripcion() {
+    if (txEnCurso) return;
+    const fecha = document.getElementById('tx-fecha').value;
+    const textoOriginal = document.getElementById('tx-texto').value.trim();
+    const estado = document.getElementById('tx-estado');
+    if (!fecha) { alert('Indica la fecha de la reunión.'); return; }
+    if (textoOriginal.length < 200) { alert('Pega o carga la transcripción (parece vacía o demasiado corta).'); return; }
+    if (textoOriginal.length > MAX_CARACTERES_TRANSCRIPCION) { alert(MOTIVOS_TX.transcripcion_larga); return; }
+
+    const pendientesMismaFecha = propuestasActuales.length;
+    if (pendientesMismaFecha && !confirm('Ya hay ' + pendientesMismaFecha + ' propuestas sin revisar del ' + isoADisplay(fecha) +
+      '. Si vuelves a procesar, se sustituyen por las nuevas (lo ya aceptado o descartado no se toca). ¿Continuar?')) return;
+
+    const btn = document.getElementById('btnProcesarTx');
+    txEnCurso = true;
+    btn.disabled = true;
+    btn.textContent = 'Analizando…';
+    estado.className = 'tx-estado';
+    const t0 = Date.now();
+    const pintarTiempo = () => {
+      const s = Math.round((Date.now() - t0) / 1000);
+      estado.textContent = 'Claude está leyendo la transcripción… ' + Math.floor(s / 60) + ':' + pad2(s % 60) + ' (suele tardar 1–3 minutos; no cierres la página)';
+    };
+    pintarTiempo();
+    const reloj = setInterval(pintarTiempo, 1000);
+
+    try {
+      const res = await fetch(REUNIONES_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          accion: 'procesar_transcripcion',
+          token: SESSION_TOKEN,
+          fechaReunion: fecha,
+          transcripcion: aplicarNombresHablantes(textoOriginal),
+          notas: document.getElementById('tx-notas').value.trim()
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(motivoTexto(data));
+
+      const r = data.resumen || {};
+      const segundos = Math.round((Date.now() - t0) / 1000);
+      estado.className = 'tx-estado ok';
+      estado.textContent = 'Listo en ' + segundos + ' s: ' + (r.existentes || 0) + ' temas del orden del día y ' +
+        (r.nuevos || 0) + ' temas nuevos para revisar' + (r.sustituidas ? ' (' + r.sustituidas + ' propuestas anteriores sustituidas)' : '') + '.';
+      pintarPropuestas(data);
+      document.getElementById('prop-titulo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      estado.className = 'tx-estado error';
+      estado.textContent = 'No se pudo procesar la transcripción. ' + err.message;
+    } finally {
+      clearInterval(reloj);
+      txEnCurso = false;
+      btn.disabled = false;
+      btn.textContent = 'Analizar con Claude';
+      sendHeight();
+    }
+  }
+
+  // ── Listar propuestas ──
+  async function cargarPropuestas() {
+    const fecha = document.getElementById('tx-fecha').value;
+    const loading = document.getElementById('prop-loading');
+    document.getElementById('prop-empty').style.display = 'none';
+    document.getElementById('prop-lista').innerHTML = '';
+    loading.style.display = 'block';
+    try {
+      const res = await fetch(REUNIONES_URL, {
+        method: 'POST',
+        body: JSON.stringify({ accion: 'listar_propuestas', token: SESSION_TOKEN, fechaReunion: fecha })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(motivoTexto(data));
+      pintarPropuestas(data);
+    } catch (err) {
+      propuestasActuales = [];
+      document.getElementById('prop-empty').style.display = 'block';
+      document.getElementById('prop-empty').textContent = 'No se pudieron cargar las propuestas. ' + err.message;
+    } finally {
+      loading.style.display = 'none';
+      sendHeight();
+    }
+  }
+
+  function pintarPropuestas(data) {
+    const fecha = document.getElementById('tx-fecha').value;
+    propuestasActuales = data.propuestas || [];
+    document.getElementById('prop-loading').style.display = 'none';
+
+    // Aviso de propuestas pendientes en otras fechas
+    const otras = (data.fechasPendientes || []).filter(f => f.fecha !== fecha);
+    const contOtras = document.getElementById('tx-otras-fechas');
+    contOtras.innerHTML = '';
+    if (otras.length) {
+      const txt = document.createElement('span');
+      txt.textContent = 'También hay propuestas sin revisar de:';
+      contOtras.appendChild(txt);
+      otras.forEach(f => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn-option btn-option-sm';
+        b.textContent = isoADisplay(f.fecha) + ' (' + f.total + ')';
+        b.addEventListener('click', () => { document.getElementById('tx-fecha').value = f.fecha; cargarPropuestas(); });
+        contOtras.appendChild(b);
+      });
+    }
+
+    const lista = document.getElementById('prop-lista');
+    lista.innerHTML = '';
+    const existentes = propuestasActuales.filter(p => p.tipo === 'existente');
+    const nuevos = propuestasActuales.filter(p => p.tipo === 'nuevo');
+
+    AREAS_ORDEN.forEach(area => {
+      const delArea = existentes.filter(p => p.area === area);
+      if (!delArea.length) return;
+      lista.appendChild(crearBloquePropuestas('Orden del día · ' + area, delArea));
+    });
+    const sinArea = existentes.filter(p => AREAS_ORDEN.indexOf(p.area) === -1);
+    if (sinArea.length) lista.appendChild(crearBloquePropuestas('Orden del día · Sin área', sinArea));
+    if (nuevos.length) lista.appendChild(crearBloquePropuestas('Temas nuevos detectados', nuevos));
+
+    actualizarVacioPropuestas();
+    sendHeight();
+  }
+
+  function crearBloquePropuestas(titulo, props) {
+    const block = document.createElement('div');
+    block.className = 'area-block';
+    block.innerHTML = '<div class="area-title">' + escapeHtml(titulo) + '</div>';
+    props.forEach(p => block.appendChild(crearTarjetaPropuesta(p)));
+    return block;
+  }
+
+  function actualizarVacioPropuestas() {
+    const n = document.querySelectorAll('#prop-lista .prop-card').length;
+    const empty = document.getElementById('prop-empty');
+    empty.style.display = n ? 'none' : 'block';
+    empty.textContent = 'No hay propuestas pendientes de revisar para el ' + isoADisplay(document.getElementById('tx-fecha').value) + '.';
+    document.getElementById('prop-titulo').textContent = '2 · Revisar propuestas' + (n ? ' (' + n + ')' : '');
+    document.getElementById('btnAceptarTodas').disabled = !n;
+  }
+
+  function opciones(lista, seleccionado) {
+    return lista.map(v => '<option value="' + escapeAttr(v) + '"' + (v === seleccionado ? ' selected' : '') + '>' + escapeHtml(v) + '</option>').join('');
+  }
+
+  function crearTarjetaPropuesta(p) {
+    const card = document.createElement('div');
+    const esNuevo = p.tipo === 'nuevo';
+    card.className = 'tema-card prop-card' + (p.estado === 'En seguimiento' ? ' seguimiento' : '');
+    card.dataset.id = p.id_propuesta;
+    card.dataset.tipo = p.tipo;
+
+    const prioClase = p.prioridad === 'Alta' ? 'prio-alta' : (p.prioridad === 'Media' ? 'prio-media' : 'prio-baja');
+    const a = p.actual || {};
+    const actualTiene = a.decision || a.responsable || a.fechaObjetivo;
+    const detallesActual = [];
+    if (a.responsable) detallesActual.push('Responsable: <b>' + escapeHtml(a.responsable) + '</b>');
+    if (a.fechaObjetivo) detallesActual.push('Fecha objetivo: <b>' + escapeHtml(isoADisplay(a.fechaObjetivo)) + '</b>');
+
+    const cabecera = esNuevo ? `
+      <div class="tema-card-head">
+        <span class="tema-badge nuevo-tag">Tema nuevo</span>
+      </div>
+      <div class="form-row" style="margin-bottom:24px;">
+        <div class="form-row-split">
+          <div class="fgroup"><label class="flabel">Obra</label><select class="finput campo-obra">${opciones(OBRAS_ORDEN, p.obra)}</select></div>
+          <div class="fgroup"><label class="flabel">Área</label><select class="finput campo-area">${opciones(AREAS_ORDEN, p.area)}</select></div>
+          <div class="fgroup"><label class="flabel">Prioridad</label><select class="finput campo-prioridad">${opciones(['Alta', 'Media', 'Baja'], p.prioridad)}</select></div>
+          <div class="fgroup"><label class="flabel">¿Requiere decisión?</label><select class="finput campo-requiere"><option value="Si"${p.requiereDecision === 'Si' ? ' selected' : ''}>Sí</option><option value="No"${p.requiereDecision !== 'Si' ? ' selected' : ''}>No</option></select></div>
+        </div>
+        <div class="fgroup"><label class="flabel">Tema <span class="req">*</span></label><input class="finput campo-tema" type="text" value="${escapeAttr(p.tema)}"></div>
+        <div class="fgroup"><label class="flabel">Descripción</label><textarea class="finput campo-descripcion" style="min-height:70px;">${escapeHtml(p.descripcion)}</textarea></div>
+      </div>
+    ` : `
+      <div class="tema-card-head">
+        <span class="tema-obra">${escapeHtml(p.obra)}</span>
+        <span class="tema-badge ${prioClase}">${escapeHtml(p.prioridad)}</span>
+        ${p.requiereDecision === 'Si' ? '<span class="tema-badge requiere">Requiere decisión</span>' : ''}
+        ${a.estado === 'En seguimiento' ? '<span class="tema-badge seguimiento-tag">En seguimiento</span>' : ''}
+        ${a.estado === 'Tratado en reunión' ? '<span class="tema-badge">Ya guardado como tratado</span>' : ''}
+      </div>
+      <div class="tema-titulo">${escapeHtml(p.tema)}</div>
+      ${p.descripcion ? '<div class="tema-desc">' + escapeHtml(p.descripcion) + '</div>' : ''}
+      <div class="tema-meta">${a.nombre ? 'Enviado por ' + escapeHtml(a.nombre) : ''}</div>
+      ${p.temaBorrado ? '<div class="prop-aviso">Este tema ya no existe en la hoja (se borró). Solo se puede descartar.</div>' : ''}
+      ${actualTiene ? '<div class="prop-actual">Ahora guardado — ' +
+        (a.decision ? 'Decisión: <b>' + escapeHtml(a.decision) + '</b>' : 'sin decisión') +
+        (detallesActual.length ? '<br>' + detallesActual.join(' · ') : '') + '</div>' : ''}
+    `;
+
+    card.innerHTML = cabecera + `
+      <div class="form-row">
+        <div class="fgroup">
+          <label class="flabel">Decisión propuesta</label>
+          <textarea class="finput campo-decision" style="min-height:90px;">${escapeHtml(p.decision)}</textarea>
+        </div>
+        <div class="form-row-split">
+          <div class="fgroup">
+            <label class="flabel">Responsable</label>
+            <input class="finput campo-responsable" type="text" value="${escapeAttr(p.responsable)}" placeholder="¿Quién lo lleva?">
+          </div>
+          <div class="fgroup">
+            <label class="flabel">Fecha objetivo</label>
+            <input class="finput campo-fecha" type="date" value="${escapeAttr(p.fechaObjetivo)}">
+          </div>
+        </div>
+        <div class="fgroup">
+          <label class="flabel">Estado</label>
+          <label class="check-seguimiento">
+            <input type="checkbox" class="campo-seguimiento-toggle"${p.estado === 'En seguimiento' ? ' checked' : ''}>
+            <span class="check-box"></span>
+            En seguimiento
+          </label>
+        </div>
+      </div>
+      ${p.evidencia ? '<details class="prop-evidencia"><summary>Ver fragmento de la transcripción</summary><blockquote>' + escapeHtml(p.evidencia) + '</blockquote></details>' : ''}
+      <div class="form-footer">
+        <button type="button" class="btn-danger btn-descartar">Descartar</button>
+        <div class="prop-botones">
+          <button type="button" class="btn-submit btn-aceptar"${p.temaBorrado ? ' disabled' : ''}>Aceptar</button>
+        </div>
+      </div>
+    `;
+
+    card.querySelector('.campo-seguimiento-toggle').addEventListener('change', (e) => {
+      card.classList.toggle('seguimiento', e.target.checked);
+    });
+    card.querySelector('.btn-aceptar').addEventListener('click', () => aceptarTarjetas([card]));
+    card.querySelector('.btn-descartar').addEventListener('click', () => descartarTarjeta(card));
+    card.querySelector('.prop-evidencia')?.addEventListener('toggle', sendHeight);
+    return card;
+  }
+
+  function itemDeTarjeta(card) {
+    const q = sel => card.querySelector(sel);
+    const it = {
+      id_propuesta: card.dataset.id,
+      decision: q('.campo-decision').value.trim(),
+      responsable: q('.campo-responsable').value.trim(),
+      fechaObjetivo: q('.campo-fecha').value,
+      estado: q('.campo-seguimiento-toggle').checked ? 'En seguimiento' : 'Tratado en reunión'
+    };
+    if (card.dataset.tipo === 'nuevo') {
+      Object.assign(it, {
+        obra: q('.campo-obra').value,
+        area: q('.campo-area').value,
+        tema: q('.campo-tema').value.trim(),
+        descripcion: q('.campo-descripcion').value.trim(),
+        prioridad: q('.campo-prioridad').value,
+        requiereDecision: q('.campo-requiere').value
+      });
+    }
+    return it;
+  }
+
+  function quitarTarjeta(card) {
+    propuestasActuales = propuestasActuales.filter(p => p.id_propuesta !== card.dataset.id);
+    card.classList.add('saliendo');
+    setTimeout(() => {
+      const bloque = card.closest('.area-block');
+      card.remove();
+      if (bloque && !bloque.querySelector('.prop-card')) bloque.remove();
+      actualizarVacioPropuestas();
+      sendHeight();
+    }, 300);
+  }
+
+  async function aceptarTarjetas(cards) {
+    const validas = [];
+    for (const card of cards) {
+      if (card.dataset.tipo === 'nuevo' && !card.querySelector('.campo-tema').value.trim()) {
+        card.querySelector('.campo-tema').style.borderColor = '#C0392B';
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        alert(MOTIVOS_TX.tema_vacio);
+        return;
+      }
+      if (!card.querySelector('.btn-aceptar').disabled) validas.push(card);
+    }
+    if (!validas.length) return;
+
+    const botones = validas.map(c => c.querySelector('.btn-aceptar'));
+    botones.forEach(b => { b.disabled = true; b.textContent = 'Guardando…'; });
+
+    try {
+      const res = await fetch(REUNIONES_URL, {
+        method: 'POST',
+        body: JSON.stringify({ accion: 'aceptar_propuestas', token: SESSION_TOKEN, items: validas.map(itemDeTarjeta) })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(motivoTexto(data));
+
+      const fallos = [];
+      (data.resultados || []).forEach(r => {
+        const card = validas.find(c => c.dataset.id === r.id_propuesta);
+        if (!card) return;
+        if (r.ok) {
+          quitarTarjeta(card);
+        } else {
+          fallos.push((card.querySelector('.tema-titulo, .campo-tema')?.textContent || card.querySelector('.campo-tema')?.value || '') + ': ' + motivoTexto(r));
+          const b = card.querySelector('.btn-aceptar');
+          b.disabled = false; b.textContent = 'Aceptar';
+        }
+      });
+      temasActuales = []; // la pestaña Reunión recarga al entrar
+      if (fallos.length) alert('Algunas propuestas no se guardaron:\n\n' + fallos.join('\n'));
+    } catch (err) {
+      botones.forEach(b => { b.disabled = false; b.textContent = 'Aceptar'; });
+      alert('No se pudo guardar.\n\n' + err.message);
+    }
+  }
+
+  async function descartarTarjeta(card) {
+    const btn = card.querySelector('.btn-descartar');
+    btn.disabled = true;
+    btn.textContent = 'Descartando…';
+    try {
+      const res = await fetch(REUNIONES_URL, {
+        method: 'POST',
+        body: JSON.stringify({ accion: 'descartar_propuesta', token: SESSION_TOKEN, id_propuesta: card.dataset.id })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(motivoTexto(data));
+      quitarTarjeta(card);
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = 'Descartar';
+      alert('No se pudo descartar.\n\n' + err.message);
+    }
+  }
+
+  document.getElementById('btnAceptarTodas').addEventListener('click', () => {
+    const cards = Array.from(document.querySelectorAll('#prop-lista .prop-card'))
+      .filter(c => !c.querySelector('.btn-aceptar').disabled);
+    if (!cards.length) return;
+    if (!confirm('¿Aceptar las ' + cards.length + ' propuestas tal como están ahora en pantalla (con los cambios que hayas hecho)? Las que no quieras, descártalas antes.')) return;
+    aceptarTarjetas(cards);
+  });
+
+  document.getElementById('btnActaFecha').addEventListener('click', async () => {
+    const fecha = document.getElementById('tx-fecha').value;
+    if (!fecha) { alert('Indica la fecha de la reunión.'); return; }
+    const pendientes = document.querySelectorAll('#prop-lista .prop-card').length;
+    const aviso = pendientes ? '\n\nQuedan ' + pendientes + ' propuestas sin revisar: no entrarán en el acta.' : '';
+    if (!confirm('¿Generar y enviar el acta del ' + isoADisplay(fecha) + '? Incluye los temas guardados con esa fecha de reunión y se envía a los destinatarios reales del equipo — no es una prueba.' + aviso)) return;
+
+    const btn = document.getElementById('btnActaFecha');
+    btn.disabled = true;
+    btn.textContent = 'Generando…';
+    try {
+      const res = await fetch(REUNIONES_ACTA_URL, {
+        method: 'POST',
+        body: JSON.stringify({ accion: 'generar_acta_manual', usuario: SESSION_USUARIO, fecha: fecha })
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        if (data.motivo === 'sin_temas_hoy') alert('No hay temas guardados con fecha ' + isoADisplay(fecha) + ' — no se ha enviado ningún acta.');
+        else throw new Error(data.motivo || data.error || 'Error desconocido');
+      } else {
+        alert('Acta del ' + isoADisplay(fecha) + ' generada y enviada.');
+      }
+    } catch (err) {
+      alert('No se pudo generar el acta.\n\n' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Generar y enviar acta';
+    }
+  });
 
   // ── IFRAME HEIGHT COMMUNICATION ───────────────────────
   function calcHeight_() {
