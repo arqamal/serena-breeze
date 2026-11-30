@@ -372,6 +372,24 @@
   .df-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
   .df-texto { line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .df-columnas .seg.p-seg { margin-top: 0; }
+  /* Tarjeta pendiente que se despliega para rellenar sin abrir la ficha */
+  .df-tarjeta.desplegable { cursor: pointer; }
+  .df-tarjeta.desplegable:hover { border-color: var(--slate); }
+  .df-tarjeta.abierta { border-color: var(--black); cursor: default; }
+  .df-tarjeta.abierta .df-texto { display: block; -webkit-line-clamp: unset; overflow: visible; }
+  .df-toggle { margin-left: auto; min-width: 32px; min-height: 28px; border: 1px solid var(--border); background: var(--white); color: var(--slate); font-size: 12px; cursor: pointer; line-height: 1; }
+  .df-tarjeta.abierta .df-toggle { border-color: var(--black); color: var(--black); }
+  .df-tarjeta form.df-linea { padding: 10px 0 0; margin-top: 2px; border-top: 1px solid var(--border); gap: 10px; cursor: default; }
+  .df-linea .campo { gap: 4px; }
+  .df-linea .ctrl { min-height: 40px; font-size: 14px; }
+  .df-linea textarea.ctrl { min-height: 60px; padding: 8px 10px; }
+  .df-linea .dos-campos { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
+  .df-linea .chk { min-height: 32px; }
+  .df-l-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .df-l-ejec { display: flex; gap: 6px; align-items: center; flex: 1 1 auto; }
+  .df-l-ejec .ctrl { width: auto; flex: 1 1 120px; min-width: 0; }
+  .df-l-botones [type="submit"] { margin-left: auto; }
+  .df-linea .btn-peq { min-height: 40px; padding: 0 12px; letter-spacing: 1.5px; }
   .df-datos { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 13px; line-height: 1.45; }
   .df-datos dt { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); padding-top: 3px; }
   @media (max-width: 520px) { .df-datos { grid-template-columns: minmax(0, 1fr); gap: 2px; } .df-datos dd { margin-bottom: 8px; } }
@@ -2940,6 +2958,8 @@ let DF_PUNTO = null;      // punto abierto en la ventana
 let DF_IMP = null;        // importación en curso: { acta, previa, pdf, error }
 let DF_PDF_ACTA = null;   // acta a la que se sube el PDF desde «Actas»
 let DF_OK_URL = '';       // enlace que acompaña al aviso de «BD Decisiones DF actualizada»
+let DF_ABIERTA = null;    // tarjeta pendiente desplegada para rellenar sin abrir la ficha
+let DF_FOCO = false;      // al desplegarla, el foco a su primer campo
 let NUM_HIST_DF = 0;
 
 const dfPuntos = () => (D && D.df_puntos) || [];
@@ -3012,9 +3032,29 @@ function prepararDF() {
   $('df-buscar').addEventListener('input', () => { FILTRO_DF.q = $('df-buscar').value.trim().toLowerCase(); pintarDF(); });
   $('df-cont').addEventListener('click', (e) => {
     const b = e.target.closest('[data-df-vista]');
-    if (!b || DF_VISTA[b.dataset.dfVista] === b.dataset.valor) return;
-    DF_VISTA[b.dataset.dfVista] = b.dataset.valor;
+    if (b) {
+      if (DF_VISTA[b.dataset.dfVista] === b.dataset.valor) return;
+      DF_VISTA[b.dataset.dfVista] = b.dataset.valor;
+      pintarDF();
+      return;
+    }
+    // Una tarjeta pendiente se despliega al pulsarla (no en su código, que abre la ficha, ni dentro del formulario)
+    const t = e.target.closest('.df-tarjeta[data-desplegable]');
+    if (!t) return;
+    const toggle = e.target.closest('[data-df-toggle]');
+    if (!toggle && e.target.closest('a, button, input, textarea, select, label, form, [data-accion]')) return;
+    if (!toggle && window.getSelection && String(window.getSelection())) return;   // seleccionando texto
+    DF_ABIERTA = DF_ABIERTA === t.dataset.desplegable ? null : t.dataset.desplegable;
+    DF_FOCO = !!DF_ABIERTA;
     pintarDF();
+  });
+  $('df-cont').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !DF_ABIERTA) return;
+    const id = DF_ABIERTA;
+    DF_ABIERTA = null;
+    pintarDF();
+    const b = Array.from($('df-cont').querySelectorAll('[data-df-toggle]')).find(x => x.dataset.dfToggle === id);
+    if (b) b.focus();
   });
   $('input-df').addEventListener('change', () => { const f = $('input-df').files[0]; if (f) leerActaDF(f); });
   $('input-df-pdf').addEventListener('change', () => { const f = $('input-df-pdf').files[0]; if (f) elegidoPdfDF(f); });
@@ -3056,7 +3096,14 @@ function pintarDF() {
   }
   const lista = dfPuntos().filter(dfEnFiltro);
   const conFiltro = FILTRO_DF.resp || FILTRO_DF.q ? ' con ese filtro' : '';
-  $('df-cont').innerHTML = ok + (FILTRO_DF.obra ? [FILTRO_DF.obra] : obras).map(o => bloqueDF(o, lista.filter(p => p.obra === o), conFiltro)).join('');
+  if (DF_ABIERTA && !lista.some(p => p.id === DF_ABIERTA && dfMarcable(p) && !dfListo(p))) DF_ABIERTA = null;
+  const sugerencias = editar ? `<datalist id="df-resps-l">${sugerenciasResponsableDF().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : '';
+  $('df-cont').innerHTML = ok + sugerencias + (FILTRO_DF.obra ? [FILTRO_DF.obra] : obras).map(o => bloqueDF(o, lista.filter(p => p.obra === o), conFiltro)).join('');
+  if (DF_FOCO && DF_ABIERTA) {
+    DF_FOCO = false;
+    const f = $('df-cont').querySelector(`.df-tarjeta.abierta input:not([type="checkbox"]), .df-tarjeta.abierta textarea`);
+    if (f) f.focus({ preventScroll: true });
+  }
   enviarAltura();
 }
 
@@ -3127,11 +3174,83 @@ function tarjetaDF(p) {
   if (p.apartado === 'Decisión' && p.afecta_a) meta.push(esc(p.afecta_a));
   const titulo = p.apartado === 'Avance' ? nActa(p.acta_origen) + ' · ' + fechaDMA(p.fecha_alta) : (p.codigo || p.apartado);
   const resp = dfMarcable(p) && p.responsable ? `<div class="meta">Responsable: <strong>${esc(p.responsable)}</strong></div>` : '';
-  return `<article class="pend df-tarjeta${listo ? ' listo' : ''}${/^no se trata/i.test(String(p.texto)) ? ' df-nada' : ''}">
-    <div class="df-cab"><button type="button" class="enlace-fila" data-accion="df-abrir" data-id="${esc(p.id)}">${esc(titulo)}</button>${meta.length ? `<span class="meta">${meta.join(' · ')}</span>` : ''}</div>
+  // Pendiente de seguimiento o tarea: se despliega para rellenar aquí (oficina técnica todo; quien comenta, el comentario)
+  const desplegable = dfMarcable(p) && !listo && (puede('editar_df') || puede('comentar_df'));
+  const abierta = desplegable && DF_ABIERTA === p.id;
+  const toggle = desplegable ? `<button type="button" class="df-toggle" data-df-toggle="${esc(p.id)}" aria-expanded="${abierta}" aria-label="${abierta ? 'Plegar' : 'Rellenar aquí'} ${esc(titulo)}">${abierta ? '▴' : '▾'}</button>` : '';
+  return `<article class="pend df-tarjeta${listo ? ' listo' : ''}${/^no se trata/i.test(String(p.texto)) ? ' df-nada' : ''}${desplegable ? ' desplegable' : ''}${abierta ? ' abierta' : ''}"${desplegable ? ` data-desplegable="${esc(p.id)}"` : ''}>
+    <div class="df-cab"><button type="button" class="enlace-fila" data-accion="df-abrir" data-id="${esc(p.id)}">${esc(titulo)}</button>${meta.length ? `<span class="meta">${meta.join(' · ')}</span>` : ''}${toggle}</div>
     <div class="df-texto">${esc(p.texto)}</div>${resp}
     ${marcas.length ? `<div class="marcas">${marcas.join('')}</div>` : ''}
+    ${abierta ? lineaDF(p) : ''}
   </article>`;
+}
+
+// Lo que se rellena en la propia tarjeta: responsable, plazo, urgente y ejecutado (oficina técnica) y un comentario
+function lineaDF(p) {
+  const editar = puede('editar_df'), comentar = puede('comentar_df');
+  const id = esc(p.id);
+  return `<form class="df-linea" data-form="df-linea" data-id="${id}" novalidate>
+    ${editar ? `<div class="dos-campos">
+      <div class="campo"><label class="etq" for="dfl-resp-${id}">Responsable</label><input class="ctrl" id="dfl-resp-${id}" data-k="responsable" list="df-resps-l" autocomplete="off" value="${esc(p.responsable)}"></div>
+      <div class="campo"><label class="etq" for="dfl-plazo-${id}">Plazo máximo</label><input class="ctrl" type="date" id="dfl-plazo-${id}" data-k="plazo" value="${esc(soloFecha(p.plazo))}"></div>
+    </div>
+    <label class="chk"><input type="checkbox" data-k="urgente"${verdadero(p.urgente) ? ' checked' : ''}> Urgente</label>` : ''}
+    ${comentar ? `<div class="campo"><label class="etq" for="dfl-com-${id}">Comentario${editar ? ' (opcional)' : ''}</label><textarea class="ctrl" id="dfl-com-${id}" data-k="comentario" rows="2"></textarea></div>` : ''}
+    <div class="error" role="alert"></div>
+    <div class="df-l-botones">
+      ${editar ? `<span class="df-l-ejec"><label class="oculto-visual" for="dfl-fecha-${id}">Ejecutado el</label><input class="ctrl" type="date" id="dfl-fecha-${id}" data-k="fecha" max="${D.hoy}" value="${D.hoy}"><button type="button" class="btn-peq" data-accion="df-l-ejecutado" data-id="${id}">Marcar ejecutado</button></span>` : ''}
+      <button type="submit" class="btn-peq negro">Guardar</button>
+    </div>
+  </form>`;
+}
+
+// Lo que cambia en la tarjeta desplegada: { cambios (responsable, plazo, urgente), texto del comentario }
+function datosLineaDF(form, p) {
+  const v = (k) => { const el = form.querySelector(`[data-k="${k}"]`); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : null; };
+  const cambios = {};
+  if (puede('editar_df')) {
+    if (v('responsable') !== String(p.responsable || '').trim()) cambios.responsable = v('responsable');
+    if (v('plazo') !== soloFecha(p.plazo)) cambios.plazo = v('plazo');
+    if (v('urgente') !== verdadero(p.urgente)) cambios.urgente = v('urgente');
+  }
+  return { cambios, texto: puede('comentar_df') ? (v('comentario') || '') : '' };
+}
+async function guardarCambiosLineaDF(p, d) {
+  if (Object.keys(d.cambios).length) { const a = await api('df_editar', { id: p.id, cambios: d.cambios }); if (!a.ok) return a; }
+  if (d.texto) { const c = await api('df_comentar', { id_punto: p.id, texto: d.texto }); if (!c.ok) return c; }
+  return { ok: true };
+}
+async function guardarLineaDF(form) {
+  const p = dfPorId(form.dataset.id);
+  if (!p) return;
+  const err = form.querySelector('.error');
+  err.textContent = '';
+  const d = datosLineaDF(form, p);
+  if (!Object.keys(d.cambios).length && !d.texto) { err.textContent = puede('editar_df') ? MENSAJES_DF.sin_cambios : MENSAJES_DF.falta_texto; return; }
+  const r = await enviando(form.querySelector('[type="submit"]'), 'Guardando…', () => guardarCambiosLineaDF(p, d));
+  if (!r.ok) { err.textContent = textoErrorDF(r); return; }
+  await trasDF();
+}
+// Marcar ejecutado desde la tarjeta: guarda antes lo que se haya escrito y la tarjeta pasa a «Listo»
+async function ejecutadoLineaDF(btn) {
+  const form = btn.closest('form');
+  const p = dfPorId(form.dataset.id);
+  if (!p) return;
+  const err = form.querySelector('.error');
+  err.textContent = '';
+  const fecha = form.querySelector('[data-k="fecha"]').value;
+  if (!fecha) { err.textContent = 'Pon el día en que se ejecutó.'; return; }
+  if (fecha > D.hoy) { err.textContent = MENSAJES.fecha_futura; return; }
+  const d = datosLineaDF(form, p);
+  const r = await enviando(btn, 'Guardando…', async () => {
+    const g = await guardarCambiosLineaDF(p, d);
+    if (!g.ok) return g;
+    return api('df_marcar', { ids: [p.id], ejecutado: true, fecha });
+  });
+  if (!r.ok) { err.textContent = textoErrorDF(r); return; }
+  DF_ABIERTA = null;
+  await trasDF(`${p.obra} · ${p.codigo || p.id} ejecutado el ${fechaDMA(fecha)}: pasa a «Listo».`);
 }
 
 // ── Ficha de un punto (ventana) ──
@@ -5857,6 +5976,7 @@ const ACCIONES = {
   'df-publicar': (el) => publicarDecisionesDF(el),
   'df-pdf': (el) => { DF_PDF_ACTA = el.dataset.id; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
   'df-reabrir': (el) => marcarDF(false, el),
+  'df-l-ejecutado': (el) => ejecutadoLineaDF(el),
   'df-quitar-com': (el) => quitarComentarioDF(el)
 };
 
@@ -5893,6 +6013,7 @@ document.addEventListener('submit', (e) => {
   else if (f.id === 'f-df-ejec') { e.preventDefault(); marcarDF(true, $('df-e-guardar')); }
   else if (f.id === 'f-df-com') { e.preventDefault(); comentarDF(); }
   else if (f.id === 'f-df-imp') { e.preventDefault(); aplicarImportarDF(); }
+  else if (f.dataset.form === 'df-linea') { e.preventDefault(); guardarLineaDF(f); }
 });
 
 // Vuelve a leer los datos y repinta, con un mensaje de confirmación
