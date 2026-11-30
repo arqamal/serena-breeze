@@ -247,6 +247,7 @@
   .caja-scroll { overflow-x: auto; }
   .reu { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
   .reu:first-of-type { border-top: none; padding-top: 0; }
+  .ok-linea a { color: inherit; font-weight: 500; }
   .ok-linea { padding: 10px 14px; border: 1px solid var(--verde-borde); background: var(--verde-fondo); color: var(--verde-texto); font-size: 13px; }
 
   /* Pendientes */
@@ -354,6 +355,7 @@
   @media (max-width: 1279px) { .p-seg button { font-size: 11px; letter-spacing: .8px; padding: 6px 6px; } }
   .pend-acc { display: flex; flex-wrap: wrap; gap: 8px; }
   /* Dirección facultativa: por obra, cuatro columnas (avance, seguimiento, decisiones, tareas) */
+  #df-resp, #df-buscar { flex: 0 1 200px; }
   .df-ultima { margin: 0 20px 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; color: var(--slate); }
   .df-ultima strong { color: var(--text); font-weight: 500; }
   .df-ultima a { color: var(--black); }
@@ -907,6 +909,7 @@
       <label class="oculto-visual" for="df-buscar">Buscar</label>
       <input class="ctrl" id="df-buscar" type="search" placeholder="Buscar código o texto…">
       <div class="hueco"></div>
+      <button type="button" class="btn-sec oculto" id="df-publicar" data-accion="df-publicar">Actualizar BD Decisiones DF</button>
       <button type="button" class="btn-sec oculto" id="df-actas" data-accion="df-actas">Actas</button>
       <button type="button" class="btn-negro oculto" id="df-importar" data-accion="df-importar">Importar acta</button>
     </div>
@@ -2935,6 +2938,7 @@ const DF_SIN_RESP = '__sin';
 let DF_PUNTO = null;      // punto abierto en la ventana
 let DF_IMP = null;        // importación en curso: { acta, previa, pdf, error }
 let DF_PDF_ACTA = null;   // acta a la que se sube el PDF desde «Actas»
+let DF_OK_URL = '';       // enlace que acompaña al aviso de «BD Decisiones DF actualizada»
 let NUM_HIST_DF = 0;
 
 const dfPuntos = () => (D && D.df_puntos) || [];
@@ -2982,7 +2986,9 @@ const MENSAJES_DF = {
   obra_invalida: 'El acta trae una obra que no está en la lista de obras de la Sheet ({d}).',
   obra_repetida: 'El acta trae la misma obra dos veces ({d}).',
   falta_estructura: 'Falta preparar la Sheet: hay que ejecutar crearEstructuraObras() en Apps Script.',
-  formato_invalido: 'Ese archivo no es un PDF.'
+  formato_invalido: 'Ese archivo no es un PDF.',
+  falta_carpeta_df: 'Falta la carpeta «Decisiones DF» en _config: hay que ejecutar crearCarpetasDrive() en Apps Script.',
+  error_drive: 'Drive no ha respondido bien'
 };
 function textoErrorDF(r) {
   const m = MENSAJES_DF[r.motivo];
@@ -3026,6 +3032,7 @@ function pintarDF() {
   const actas = dfActas();
   $('df-importar').classList.toggle('oculto', !editar || !!D.df_falta);
   $('df-actas').classList.toggle('oculto', !actas.length);
+  $('df-publicar').classList.toggle('oculto', !editar || !!D.df_falta || !dfPuntos().some(p => p.apartado === 'Decisión'));
   $('df-actas').textContent = 'Actas · ' + actas.length;
   const ult = actas[0];
   $('df-ultima').innerHTML = D.df_falta
@@ -3034,7 +3041,9 @@ function pintarDF() {
         (ult.proxima ? `<span>Próxima visita o reunión: <strong>${esc(fechaDMA(ult.proxima))}</strong></span>` : '') +
         (ult.pdf ? `<a href="${esc(urlArchivo(ult.pdf))}" target="_blank" rel="noopener">Ver el PDF del acta</a>` : '')
     : '';
-  const ok = aviso ? `<div class="ok-linea" role="status" style="margin: 0 20px 16px">${esc(aviso)}</div>` : '';
+  const enlace = DF_OK_URL ? ` <a href="${esc(DF_OK_URL)}" target="_blank" rel="noopener">Abrir el documento</a>` : '';
+  DF_OK_URL = '';
+  const ok = aviso ? `<div class="ok-linea" role="status" style="margin: 0 20px 16px">${esc(aviso)}${enlace}</div>` : '';
   if (!dfPuntos().length) {
     $('df-cont').innerHTML = ok + `<div class="vacio">${D.df_falta ? 'Cuando esté preparada la Sheet, oficina técnica podrá importar las actas.'
       : editar ? 'Aún no hay ninguna acta. Pulsa «Importar acta» para cargar la primera.' : 'Aún no se ha importado ninguna acta de la dirección facultativa.'}</div>`;
@@ -3398,6 +3407,17 @@ async function aplicarImportarDF() {
   cerrarDlg();
   await trasDF(`${nActa(I.acta.numero)} importada: ${plural(r.nuevos, 'punto nuevo', 'puntos nuevos')} y ${plural(r.enlazados, 'que ya estaba', 'que ya estaban')} (${plural(r.con_cambios, 'con cambios', 'con cambios')}).` +
     (r.pdf === false ? ' El PDF no se ha podido guardar: súbelo desde «Actas».' : ''));
+}
+
+// ── BD Decisiones DF (fuente de NotebookLM) ──
+// Solo oficina técnica: escribe en Drive el documento de Google «BD Decisiones DF» (carpeta «Decisiones DF»
+// de la unidad Obras) con todas las decisiones, separadas por obra. Siempre el mismo archivo, entero.
+async function publicarDecisionesDF(btn) {
+  const r = await enviando(btn, 'Actualizando…', () => api('df_publicar_decisiones'));
+  if (!r.ok) { alert(r.motivo === 'falta_carpeta' ? MENSAJES_DF.falta_carpeta_df : textoErrorDF(r)); return; }
+  OK = `BD Decisiones DF actualizada en Drive: ${plural(r.n, 'decisión', 'decisiones')}. En NotebookLM, sincroniza la fuente.`;
+  DF_OK_URL = r.url || '';
+  pintarDF();
 }
 
 // ── Actas importadas ──
@@ -5812,6 +5832,7 @@ const ACCIONES = {
   'df-imp-pdf': () => { DF_PDF_ACTA = null; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
   'df-imp-quitar-pdf': () => { if (DF_IMP) { DF_IMP.pdf = null; pintarImportarDF(); } },
   'df-actas': () => abrirActasDF(),
+  'df-publicar': (el) => publicarDecisionesDF(el),
   'df-pdf': (el) => { DF_PDF_ACTA = el.dataset.id; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
   'df-reabrir': (el) => marcarDF(false, el),
   'df-quitar-com': (el) => quitarComentarioDF(el)
