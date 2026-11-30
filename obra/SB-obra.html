@@ -2951,7 +2951,8 @@ const dfListo = (p) => verdadero(p.ejecutado) || dfFinal(p.estado_df);
 const dfMarcable = (p) => p.apartado === 'Seguimiento' || p.apartado === 'Tarea';
 const nActa = (n) => (n === '' || n === null || n === undefined ? '' : 'Acta ' + String(n).padStart(2, '0'));
 const numCodigo = (c) => Number((/\d+/.exec(String(c || '')) || [0])[0]);
-const porCodigo = (a, b) => numCodigo(a.codigo) - numCodigo(b.codigo);
+// Dentro de la misma fecha (o acta), el código más alto arriba: SE-01 abajo del todo
+const porCodigo = (a, b) => numCodigo(b.codigo) - numCodigo(a.codigo);
 const mayorPrimero = (x, y) => (x < y ? 1 : x > y ? -1 : 0);
 // Lo más nuevo arriba: avance por fecha; seguimiento y decisiones por el acta en que aparecieron;
 // tareas por su fecha de alta; lo listo, por el día en que se ejecutó (o el acta que lo confirmó)
@@ -3078,6 +3079,19 @@ function bloqueDF(obra, ps, conFiltro) {
     '</div></section>';
 }
 
+// Pendiente que viene de un acta anterior a la última importada (se marca en rojo)
+function dfArrastrado(p) {
+  if (!dfMarcable(p) || dfListo(p)) return '';
+  const ult = dfActas()[0];
+  if (!ult) return '';
+  const n = Number(p.acta_origen);
+  if (p.apartado === 'Seguimiento') return n && n < Number(ult.numero) ? 'Pendiente desde el ' + nActa(n).toLowerCase() : '';
+  const f = soloFecha(p.fecha_alta);
+  if (!(esIso(f) && f < soloFecha(ult.fecha))) return '';
+  const a = dfActas().find(x => soloFecha(x.fecha) === f);
+  return 'Pendiente desde el ' + (a ? nActa(a.numero).toLowerCase() : fechaDM(f));
+}
+
 // Qué dice la DF de lo que oficina técnica marcó como ejecutado
 function confirmacionDF(p) {
   if (dfFinal(p.estado_df)) return { clase: 'verde', texto: 'Confirmado por la DF' + (p.confirmado_df ? ' · ' + nActa(p.confirmado_df) : '') };
@@ -3091,6 +3105,8 @@ function tarjetaDF(p) {
   const listo = dfListo(p);
   const marcas = [];
   if (verdadero(p.urgente) && !listo) marcas.push('<span class="marca roja">Urgente</span>');
+  const arrastra = dfArrastrado(p);
+  if (arrastra) marcas.push(`<span class="marca roja">${esc(arrastra)}</span>`);
   if (dfMarcable(p) && p.estado_df && !listo && !/^pendiente$/i.test(p.estado_df)) marcas.push(`<span class="marca">${esc(p.estado_df)}</span>`);
   if (verdadero(p.ejecutado)) marcas.push(`<span class="marca verde">Ejecutado ${esc(fechaDM(p.fecha_ejecucion))}</span>`);
   const conf = dfMarcable(p) ? confirmacionDF(p) : null;
@@ -3146,6 +3162,7 @@ function htmlPuntoDF(p) {
     const lineas = [verdadero(p.ejecutado) ? `<strong>Ejecutado el ${esc(fechaDMA(p.fecha_ejecucion))}</strong>${p.ejecutado_por ? ` <span class="meta">(lo marcó ${esc(p.ejecutado_por)})</span>` : ''}`
       : dfFinal(p.estado_df) ? '<strong>Listo</strong>' : '<strong>Pendiente</strong>'];
     if (conf) lineas.push(`<span class="marca${conf.clase ? ' ' + conf.clase : ''}">${esc(conf.texto)}</span>`);
+    if (dfArrastrado(p)) lineas.push(`<span class="marca roja">${esc(dfArrastrado(p))}</span>`);
     let form = '';
     if (editar) {
       const sug = sugerenciasResponsableDF();
