@@ -389,6 +389,13 @@
   .df-l-ejec { display: flex; gap: 6px; align-items: center; flex: 1 1 auto; }
   .df-l-ejec .ctrl { width: auto; flex: 1 1 120px; min-width: 0; }
   .df-l-botones [type="submit"] { margin-left: auto; }
+  /* Descartado (no se va a ejecutar) */
+  .df-tarjeta.df-desc .df-texto { text-decoration: line-through; color: var(--slate); }
+  .marca.gris { background: var(--white); border-color: var(--slate); color: var(--slate); }
+  .df-l-desc > summary { cursor: pointer; font-size: 12px; color: var(--slate); text-decoration: underline; text-underline-offset: 3px; min-height: 28px; display: flex; align-items: center; }
+  .df-l-desc-cuerpo { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .df-l-desc-cuerpo .ctrl { flex: 1 1 auto; min-width: 0; }
+  .btn-peq.rojo, .btn-sec.rojo { border-color: var(--rojo); color: var(--rojo); }
   .df-linea .btn-peq { min-height: 40px; padding: 0 12px; letter-spacing: 1.5px; }
   .df-datos { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 13px; line-height: 1.45; }
   .df-datos dt { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); padding-top: 3px; }
@@ -2796,7 +2803,8 @@ const TEXTO_HISTORIAL = {
   'reunion:enviar': 'Acta enviada', 'reunion:acta': 'Acta guardada', 'reunion:editar': 'Reunión cambiada', 'reunion:anular': 'Reunión anulada',
   'df:importar': 'Acta de la DF', 'df:editar': 'Cambio', 'df:ejecutado': 'Marcado ejecutado', 'df:reabrir': 'Vuelve a pendiente',
   'df:comentar': 'Comentario', 'df:borrar_comentario': 'Comentario quitado', 'df:borrar': 'Borrado', 'df:deshacer': 'Deshecho', 'df:rehacer': 'Rehecho',
-  'df_acta:importar': 'Acta importada', 'df_acta:pdf': 'PDF del acta guardado', 'df_acta:pdf_fallido': 'PDF del acta NO guardado'
+  'df_acta:importar': 'Acta importada', 'df_acta:pdf': 'PDF del acta guardado', 'df_acta:pdf_fallido': 'PDF del acta NO guardado',
+  'df:descartar': 'Descartado', 'df:recuperar': 'Recuperado'
 };
 let NUM_HISTORIAL = 0;
 async function cargarHistorial(id) {
@@ -2968,7 +2976,9 @@ const dfActas = () => ((D && D.df_actas) || []).slice().sort((a, b) => Number(b.
 const dfActaPorNumero = (n) => (n === '' || n === null || n === undefined ? null : dfActas().find(a => Number(a.numero) === Number(n)) || null);
 const dfComentarios = (id) => ((D && D.df_comentarios) || []).filter(c => c.id_punto === id).sort((a, b) => (String(a.creado) < String(b.creado) ? -1 : 1));
 const dfFinal = (e) => /^(ejecutado|hecho)$/i.test(String(e || '').trim());
-const dfListo = (p) => verdadero(p.ejecutado) || dfFinal(p.estado_df);
+const dfDescartado = (p) => verdadero(p.descartado);
+// Listo = ejecutado (oficina técnica), dado por ejecutado en el acta o descartado (no se va a ejecutar)
+const dfListo = (p) => verdadero(p.ejecutado) || dfFinal(p.estado_df) || dfDescartado(p);
 const dfMarcable = (p) => p.apartado === 'Seguimiento' || p.apartado === 'Tarea';
 const nActa = (n) => (n === '' || n === null || n === undefined ? '' : 'Acta ' + String(n).padStart(2, '0'));
 const numCodigo = (c) => Number((/\d+/.exec(String(c || '')) || [0])[0]);
@@ -2980,7 +2990,7 @@ const mayorPrimero = (x, y) => (x < y ? 1 : x > y ? -1 : 0);
 const ordenAvanceDF = (a, b) => mayorPrimero(String(a.fecha_alta), String(b.fecha_alta)) || mayorPrimero(Number(a.acta_origen) || 0, Number(b.acta_origen) || 0);
 const ordenOrigenDF = (a, b) => mayorPrimero(Number(a.acta_origen) || 0, Number(b.acta_origen) || 0) || porCodigo(a, b);
 const ordenAltaDF = (a, b) => mayorPrimero(String(a.fecha_alta || ''), String(b.fecha_alta || '')) || porCodigo(a, b);
-const fechaListoDF = (p) => soloFecha(p.fecha_ejecucion) || (dfActaPorNumero(p.confirmado_df) || {}).fecha || '';
+const fechaListoDF = (p) => soloFecha(p.fecha_ejecucion) || soloFecha(p.fecha_descarte) || (dfActaPorNumero(p.confirmado_df) || {}).fecha || '';
 const ordenListoDF = (a, b) => mayorPrimero(String(fechaListoDF(a)), String(fechaListoDF(b))) || porCodigo(a, b);
 function nombreObra(o) { const m = /^(\d+)S([BV])$/.exec(o); return m ? (m[2] === 'B' ? 'Serena Breeze ' : 'Serena Golf ') + m[1] : o; }
 function dfObras() {
@@ -3010,11 +3020,14 @@ const MENSAJES_DF = {
   falta_estructura: 'Falta preparar la Sheet: hay que ejecutar crearEstructuraObras() en Apps Script.',
   formato_invalido: 'Ese archivo no es un PDF.',
   falta_carpeta: 'Falta la carpeta de actas en _config (id_carpeta_actas): hay que ejecutar crearCarpetasDrive() en Apps Script.',
+  ya_ejecutado: 'Está marcado como ejecutado: quítale antes esa marca desde su ficha.',
+  descartado: 'Está descartado: recupéralo antes desde su ficha.',
   archivo_grande: 'El PDF es demasiado grande (máximo 20 MB).',
   falta_carpeta_df: 'Falta la carpeta «Decisiones DF» en _config: hay que ejecutar crearCarpetasDrive() en Apps Script.',
   error_drive: 'Drive no ha respondido bien'
 };
 function textoErrorDF(r) {
+  if (r.motivo === 'falta_estructura' && r.detalle === 'descartado') return 'Falta preparar la Sheet para descartar: hay que volver a ejecutar crearEstructuraObras() en Apps Script.';
   const m = MENSAJES_DF[r.motivo];
   if (!m) return textoError(r);
   if (m.indexOf('{d}') !== -1) return m.replace('{d}', r.detalle || '');
@@ -3154,6 +3167,16 @@ function confirmacionDF(p) {
 function tarjetaDF(p) {
   const listo = dfListo(p);
   const marcas = [];
+  if (dfDescartado(p)) {
+    const quien = p.descartado_por ? ' · ' + esc(p.descartado_por) : '';
+    const n = dfComentarios(p.id).length;
+    return `<article class="pend df-tarjeta listo df-desc">
+      <div class="df-cab"><button type="button" class="enlace-fila" data-accion="df-abrir" data-id="${esc(p.id)}">${esc(p.codigo || p.apartado)}</button>${p.apartado === 'Seguimiento' && p.ubicacion ? `<span class="meta">${esc(p.ubicacion)}</span>` : ''}</div>
+      <div class="df-texto">${esc(p.texto)}</div>
+      ${p.motivo_descarte ? `<div class="meta">Motivo: <strong>${esc(p.motivo_descarte)}</strong></div>` : ''}
+      <div class="marcas"><span class="marca gris">Descartado ${esc(fechaDM(p.fecha_descarte))}${quien}</span>${n ? `<span class="marca">${plural(n, 'comentario', 'comentarios')}</span>` : ''}</div>
+    </article>`;
+  }
   if (verdadero(p.urgente) && !listo) marcas.push('<span class="marca roja">Urgente</span>');
   const arrastra = dfArrastrado(p);
   if (arrastra) marcas.push(`<span class="marca roja">${esc(arrastra)}</span>`);
@@ -3197,6 +3220,9 @@ function lineaDF(p) {
     </div>
     <label class="chk"><input type="checkbox" data-k="urgente"${verdadero(p.urgente) ? ' checked' : ''}> Urgente</label>` : ''}
     ${comentar ? `<div class="campo"><label class="etq" for="dfl-com-${id}">Comentario${editar ? ' (opcional)' : ''}</label><textarea class="ctrl" id="dfl-com-${id}" data-k="comentario" rows="2"></textarea></div>` : ''}
+    ${editar ? `<details class="df-l-desc"><summary>No se va a ejecutar</summary>
+      <div class="df-l-desc-cuerpo"><label class="oculto-visual" for="dfl-mot-${id}">Motivo</label><input class="ctrl" id="dfl-mot-${id}" data-k="motivo" placeholder="Motivo (opcional)" autocomplete="off">
+      <button type="button" class="btn-peq rojo" data-accion="df-l-descartar" data-id="${id}">Descartar</button></div></details>` : ''}
     <div class="error" role="alert"></div>
     <div class="df-l-botones">
       ${editar ? `<span class="df-l-ejec"><label class="oculto-visual" for="dfl-fecha-${id}">Ejecutado el</label><input class="ctrl" type="date" id="dfl-fecha-${id}" data-k="fecha" max="${D.hoy}" value="${D.hoy}"><button type="button" class="btn-peq" data-accion="df-l-ejecutado" data-id="${id}">Marcar ejecutado</button></span>` : ''}
@@ -3232,6 +3258,35 @@ async function guardarLineaDF(form) {
   if (!r.ok) { err.textContent = textoErrorDF(r); return; }
   await trasDF();
 }
+// Descartar desde la tarjeta (no se va a ejecutar): guarda antes lo que se haya escrito y pasa a «Listo» como descartado
+async function descartarLineaDF(btn) {
+  const form = btn.closest('form');
+  const p = dfPorId(form.dataset.id);
+  if (!p) return;
+  const err = form.querySelector('.error');
+  err.textContent = '';
+  const motivo = form.querySelector('[data-k="motivo"]').value.trim();
+  const d = datosLineaDF(form, p);
+  const r = await enviando(btn, 'Guardando…', async () => {
+    const g = await guardarCambiosLineaDF(p, d);
+    if (!g.ok) return g;
+    return api('df_descartar', { ids: [p.id], descartar: true, motivo });
+  });
+  if (!r.ok) { err.textContent = textoErrorDF(r); return; }
+  DF_ABIERTA = null;
+  await trasDF(`${p.obra} · ${p.codigo || p.id} descartado: no se va a ejecutar. Pasa a «Listo».`);
+}
+async function descartarDF(descartar, btn) {
+  const p = dfPorId(DF_PUNTO);
+  if (!p) return;
+  const datos = { ids: [p.id], descartar };
+  if (descartar) datos.motivo = ($('df-d-motivo') || { value: '' }).value.trim();
+  else if (!confirm(`¿Recuperar ${p.codigo || p.id}? Vuelve a pendiente.`)) return;
+  const r = await enviando(btn, 'Guardando…', () => api('df_descartar', datos));
+  if (!r.ok) { const e = $('df-d-error'); if (e) e.textContent = textoErrorDF(r); else alert(textoErrorDF(r)); return; }
+  await trasDF();
+}
+
 // Marcar ejecutado desde la tarjeta: guarda antes lo que se haya escrito y la tarjeta pasa a «Listo»
 async function ejecutadoLineaDF(btn) {
   const form = btn.closest('form');
@@ -3281,9 +3336,10 @@ function htmlPuntoDF(p) {
   let estado = '';
   if (dfMarcable(p)) {
     const conf = confirmacionDF(p);
-    const lineas = [verdadero(p.ejecutado) ? `<strong>Ejecutado el ${esc(fechaDMA(p.fecha_ejecucion))}</strong>${p.ejecutado_por ? ` <span class="meta">(lo marcó ${esc(p.ejecutado_por)})</span>` : ''}`
+    const lineas = [dfDescartado(p) ? `<strong>Descartado el ${esc(fechaDMA(p.fecha_descarte))}: no se va a ejecutar</strong>${p.descartado_por ? ` <span class="meta">(lo marcó ${esc(p.descartado_por)})</span>` : ''}${p.motivo_descarte ? `<br><span class="meta">Motivo: ${esc(p.motivo_descarte)}</span>` : ''}`
+      : verdadero(p.ejecutado) ? `<strong>Ejecutado el ${esc(fechaDMA(p.fecha_ejecucion))}</strong>${p.ejecutado_por ? ` <span class="meta">(lo marcó ${esc(p.ejecutado_por)})</span>` : ''}`
       : dfFinal(p.estado_df) ? '<strong>Listo</strong>' : '<strong>Pendiente</strong>'];
-    if (conf) lineas.push(`<span class="marca${conf.clase ? ' ' + conf.clase : ''}">${esc(conf.texto)}</span>`);
+    if (conf && !dfDescartado(p)) lineas.push(`<span class="marca${conf.clase ? ' ' + conf.clase : ''}">${esc(conf.texto)}</span>`);
     if (dfArrastrado(p)) lineas.push(`<span class="marca roja">${esc(dfArrastrado(p))}</span>`);
     let form = '';
     if (editar) {
@@ -3297,13 +3353,21 @@ function htmlPuntoDF(p) {
         <label class="chk"><input type="checkbox" id="df-f-urg"${verdadero(p.urgente) ? ' checked' : ''}> Urgente</label>
         <div class="error" id="df-f-error" role="alert"></div>
         <div class="botones"><button type="submit" class="btn-negro" id="df-f-guardar">Guardar</button></div>
-      </form>` + (verdadero(p.ejecutado)
+      </form>` + (dfDescartado(p)
+        ? `<div class="error" id="df-d-error" role="alert"></div><div class="botones"><button type="button" class="btn-sec" data-accion="df-recuperar" data-id="${esc(p.id)}">Recuperar (vuelve a pendiente)</button></div>`
+        : verdadero(p.ejecutado)
         ? `<div class="botones"><button type="button" class="btn-sec" data-accion="df-reabrir" data-id="${esc(p.id)}">Quitar «ejecutado»</button></div>`
         : `<form id="f-df-ejec" class="form-linea" novalidate>
             <div class="campo"><label class="etq" for="df-e-fecha">Ejecutado el</label><input class="ctrl" type="date" id="df-e-fecha" max="${D.hoy}" value="${D.hoy}"></div>
             <div class="error" id="df-e-error" role="alert"></div>
             <div class="botones"><button type="submit" class="btn-negro" id="df-e-guardar">Marcar ejecutado</button></div>
-          </form>`);
+          </form>
+          <details class="df-l-desc"><summary>No se va a ejecutar</summary>
+            <div class="form-linea" style="margin-top: 8px">
+              <div class="campo"><label class="etq" for="df-d-motivo">Motivo (opcional)</label><input class="ctrl" id="df-d-motivo" autocomplete="off"></div>
+              <div class="error" id="df-d-error" role="alert"></div>
+              <div class="botones"><button type="button" class="btn-sec rojo" data-accion="df-descartar" data-id="${esc(p.id)}">Descartar</button></div>
+            </div></details>`);
     } else {
       form = '<dl class="df-datos">' + fila('Responsable', esc(p.responsable) || '—') + fila('Plazo máximo', p.plazo ? esc(fechaDMA(p.plazo)) : '—') + '</dl>';
     }
@@ -5022,7 +5086,7 @@ const ETIQUETA_ACCION = { crear_trabajo: 'Añadir trabajo', editar_trabajo: 'Edi
   anular_reunion: 'Anular reunión', cerrar_reunion: 'Cerrar reunión', subir_acta: 'Subir acta firmada', enviar_acta: 'Enviar acta',
   guardar_fecha: 'Guardar fecha', aplicar_bloqueos: 'Aplicar bloqueos', sin_planos: 'No necesita planos', deshacer: 'Deshacer',
   df_importar: 'Importar acta de la DF', df_subir_pdf: 'PDF del acta de la DF', df_editar: 'Responsable y plazo (DF)', df_marcar: 'Ejecutado (DF)',
-  df_comentar: 'Comentario (DF)', df_borrar_comentario: 'Quitar comentario (DF)' };
+  df_comentar: 'Comentario (DF)', df_borrar_comentario: 'Quitar comentario (DF)', df_descartar: 'Descartar (DF)' };
 const CAMPO_TEXTO = { estado: 'Estado', descripcion: 'Descripción', detalle: 'Detalle', capitulo: 'Capítulo', zona: 'Zona', oficio: 'Oficio', id_proveedor: 'Proveedor',
   fecha_inicio: 'Inicio previsto', fecha_fin: 'Fin previsto', inicio_plan: 'Inicio planificado', fin_plan: 'Fin planificado', inicio_real: 'Empezó', fin_real: 'Terminó', borrado: 'Borrado', fotos: 'Fotos',
   carpeta_synology: 'Carpeta de Synology', vinculo_project: 'Sigue a la tarea', inicio_vinculo: 'Inicio de esa tarea', antelacion_dias: 'Antelación (días)',
@@ -5032,7 +5096,8 @@ const CAMPO_TEXTO = { estado: 'Estado', descripcion: 'Descripción', detalle: 'D
   recibe_acta: 'Recibe el acta', obras: 'Obras', activo: 'Activo', sin_planos: 'No necesita planos',
   codigo: 'Código', ubicacion: 'Ubicación', origen: 'Origen', estado_df: 'Estado en el acta', observaciones: 'Observaciones', adoptada_por: 'Adoptada por',
   afecta_a: 'Afecta a', comun: 'Común a todas las obras', responsable_acta: 'Responsable en el acta', plazo: 'Plazo', urgente: 'Urgente',
-  ejecutado: 'Ejecutado', fecha_ejecucion: 'Ejecutado el', ejecutado_por: 'Marcado por', confirmado_df: 'Confirmado por la DF', ultima_acta: 'Última acta', pdf: 'PDF' };
+  ejecutado: 'Ejecutado', fecha_ejecucion: 'Ejecutado el', ejecutado_por: 'Marcado por',
+  descartado: 'Descartado', fecha_descarte: 'Descartado el', descartado_por: 'Descartado por', motivo_descarte: 'Motivo del descarte', confirmado_df: 'Confirmado por la DF', ultima_acta: 'Última acta', pdf: 'PDF' };
 const TAB_TEXTO = { Trabajos: 'Trabajo', Avances: 'Avance', Dudas: 'Duda', Planos: 'Plano', Puntos: 'Punto de reunión', Asistentes: 'Asistente', Reuniones: 'Reunión',
   Acuerdos: 'Acuerdo', Fechas: 'Fechas', Condiciones: 'Condiciones', Contactos: 'Contacto', _reglas_project: 'Regla de Project',
   'Dirección facultativa': 'Punto de la DF', 'DF actas': 'Acta de la DF', 'DF comentarios': 'Comentario de la DF' };
@@ -5977,6 +6042,9 @@ const ACCIONES = {
   'df-pdf': (el) => { DF_PDF_ACTA = el.dataset.id; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
   'df-reabrir': (el) => marcarDF(false, el),
   'df-l-ejecutado': (el) => ejecutadoLineaDF(el),
+  'df-l-descartar': (el) => descartarLineaDF(el),
+  'df-descartar': (el) => descartarDF(true, el),
+  'df-recuperar': (el) => descartarDF(false, el),
   'df-quitar-com': (el) => quitarComentarioDF(el)
 };
 
