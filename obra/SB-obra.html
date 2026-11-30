@@ -386,16 +386,14 @@
   .df-linea .dos-campos { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
   .df-linea .chk { min-height: 32px; }
   .df-l-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-  .df-l-ejec { display: flex; gap: 6px; align-items: center; flex: 1 1 auto; }
+  .df-l-ejec { display: flex; gap: 6px; align-items: center; flex: 1 1 100%; }
   .df-l-ejec .ctrl { width: auto; flex: 1 1 120px; min-width: 0; }
   .df-l-botones [type="submit"] { margin-left: auto; }
   /* Descartado (no se va a ejecutar) */
   .df-tarjeta.df-desc .df-texto { text-decoration: line-through; color: var(--slate); }
   .marca.gris { background: var(--white); border-color: var(--slate); color: var(--slate); }
-  .df-l-desc > summary { cursor: pointer; font-size: 12px; color: var(--slate); text-decoration: underline; text-underline-offset: 3px; min-height: 28px; display: flex; align-items: center; }
-  .df-l-desc-cuerpo { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
-  .df-l-desc-cuerpo .ctrl { flex: 1 1 auto; min-width: 0; }
   .btn-peq.rojo, .btn-sec.rojo { border-color: var(--rojo); color: var(--rojo); }
+  .btn-sec.rojo { padding: 0 18px; }
   .df-linea .btn-peq { min-height: 40px; padding: 0 12px; letter-spacing: 1.5px; }
   .df-datos { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 13px; line-height: 1.45; }
   .df-datos dt { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); padding-top: 3px; }
@@ -3220,12 +3218,10 @@ function lineaDF(p) {
     </div>
     <label class="chk"><input type="checkbox" data-k="urgente"${verdadero(p.urgente) ? ' checked' : ''}> Urgente</label>` : ''}
     ${comentar ? `<div class="campo"><label class="etq" for="dfl-com-${id}">Comentario${editar ? ' (opcional)' : ''}</label><textarea class="ctrl" id="dfl-com-${id}" data-k="comentario" rows="2"></textarea></div>` : ''}
-    ${editar ? `<details class="df-l-desc"><summary>No se va a ejecutar</summary>
-      <div class="df-l-desc-cuerpo"><label class="oculto-visual" for="dfl-mot-${id}">Motivo</label><input class="ctrl" id="dfl-mot-${id}" data-k="motivo" placeholder="Motivo (opcional)" autocomplete="off">
-      <button type="button" class="btn-peq rojo" data-accion="df-l-descartar" data-id="${id}">Descartar</button></div></details>` : ''}
     <div class="error" role="alert"></div>
     <div class="df-l-botones">
-      ${editar ? `<span class="df-l-ejec"><label class="oculto-visual" for="dfl-fecha-${id}">Ejecutado el</label><input class="ctrl" type="date" id="dfl-fecha-${id}" data-k="fecha" max="${D.hoy}" value="${D.hoy}"><button type="button" class="btn-peq" data-accion="df-l-ejecutado" data-id="${id}">Marcar ejecutado</button></span>` : ''}
+      ${editar ? `<span class="df-l-ejec"><label class="oculto-visual" for="dfl-fecha-${id}">Ejecutado el</label><input class="ctrl" type="date" id="dfl-fecha-${id}" data-k="fecha" max="${D.hoy}" value="${D.hoy}"><button type="button" class="btn-peq" data-accion="df-l-ejecutado" data-id="${id}">Marcar ejecutado</button></span>
+      <button type="button" class="btn-peq rojo" data-accion="df-l-descartar" data-id="${id}" title="No se va a ejecutar">Descartar</button>` : ''}
       <button type="submit" class="btn-peq negro">Guardar</button>
     </div>
   </form>`;
@@ -3265,7 +3261,8 @@ async function descartarLineaDF(btn) {
   if (!p) return;
   const err = form.querySelector('.error');
   err.textContent = '';
-  const motivo = form.querySelector('[data-k="motivo"]').value.trim();
+  const motivo = pedirMotivoDF(p);
+  if (motivo === null) return;
   const d = datosLineaDF(form, p);
   const r = await enviando(btn, 'Guardando…', async () => {
     const g = await guardarCambiosLineaDF(p, d);
@@ -3276,11 +3273,16 @@ async function descartarLineaDF(btn) {
   DF_ABIERTA = null;
   await trasDF(`${p.obra} · ${p.codigo || p.id} descartado: no se va a ejecutar. Pasa a «Listo».`);
 }
+// El motivo del descarte se pide al pulsar «Descartar»: vacío vale; Cancelar no descarta (null)
+function pedirMotivoDF(p) {
+  const m = prompt(`Descartar ${p.obra} · ${p.codigo || p.id}: no se va a ejecutar.\n\nMotivo (opcional):`, '');
+  return m === null ? null : String(m).trim();
+}
 async function descartarDF(descartar, btn) {
   const p = dfPorId(DF_PUNTO);
   if (!p) return;
   const datos = { ids: [p.id], descartar };
-  if (descartar) datos.motivo = ($('df-d-motivo') || { value: '' }).value.trim();
+  if (descartar) { const m = pedirMotivoDF(p); if (m === null) return; datos.motivo = m; }
   else if (!confirm(`¿Recuperar ${p.codigo || p.id}? Vuelve a pendiente.`)) return;
   const r = await enviando(btn, 'Guardando…', () => api('df_descartar', datos));
   if (!r.ok) { const e = $('df-d-error'); if (e) e.textContent = textoErrorDF(r); else alert(textoErrorDF(r)); return; }
@@ -3362,12 +3364,8 @@ function htmlPuntoDF(p) {
             <div class="error" id="df-e-error" role="alert"></div>
             <div class="botones"><button type="submit" class="btn-negro" id="df-e-guardar">Marcar ejecutado</button></div>
           </form>
-          <details class="df-l-desc"><summary>No se va a ejecutar</summary>
-            <div class="form-linea" style="margin-top: 8px">
-              <div class="campo"><label class="etq" for="df-d-motivo">Motivo (opcional)</label><input class="ctrl" id="df-d-motivo" autocomplete="off"></div>
-              <div class="error" id="df-d-error" role="alert"></div>
-              <div class="botones"><button type="button" class="btn-sec rojo" data-accion="df-descartar" data-id="${esc(p.id)}">Descartar</button></div>
-            </div></details>`);
+          <div class="error" id="df-d-error" role="alert"></div>
+          <div class="botones" style="justify-content: flex-start"><button type="button" class="btn-sec rojo" data-accion="df-descartar" data-id="${esc(p.id)}" title="No se va a ejecutar">Descartar (no se va a ejecutar)</button></div>`);
     } else {
       form = '<dl class="df-datos">' + fila('Responsable', esc(p.responsable) || '—') + fila('Plazo máximo', p.plazo ? esc(fechaDMA(p.plazo)) : '—') + '</dl>';
     }
