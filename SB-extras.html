@@ -83,6 +83,10 @@
   .btn-next:hover { background: #333; }
   .btn-submit { background: var(--black); color: white; padding: 14px 48px; }
   .btn-submit:hover { background: #333; }
+  .nav-btns-right { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+  .btn-borrador { background: var(--white); color: var(--black); border: 1px solid var(--black); padding: 14px 32px; }
+  .btn-borrador:hover { background: var(--off-white); }
+  .btn-borrador:disabled { opacity: .55; cursor: default; }
 
   /* SUMMARY */
   .summary-area { margin-bottom: 28px; }
@@ -1320,7 +1324,10 @@ function buildDOM() {
     </div>
     <div class="nav-btns">
       <button class="btn btn-back" onclick="prev(${TOTAL_STEPS - 1})">${LANG==='es'?'← Anterior':'← Back'}</button>
-      <button class="btn btn-submit" onclick="submitExtras()">${LANG==='es'?'Confirmar extras →':'Confirm extras →'}</button>
+      <div class="nav-btns-right">
+        <button class="btn btn-borrador" id="btn-borrador" onclick="descargarBorrador()">${LANG==='es'?'Descargar borrador ⬇':'Download draft ⬇'}</button>
+        <button class="btn btn-submit" onclick="submitExtras()">${LANG==='es'?'Confirmar extras →':'Confirm extras →'}</button>
+      </div>
     </div>
 
     `;
@@ -1529,6 +1536,210 @@ function buildSummary() {
 
   document.getElementById('grand-total-val').textContent = fmtEur(grandTotal);
   document.getElementById('grand-total-vat').textContent = `+ IVA (${Math.round(IVA_RATE*100)}%): ${fmtEur(grandTotal * IVA_RATE)}`;
+}
+
+// ─── BORRADOR PDF (descarga local: NO se guarda, NO pasa por Make) ───
+// Librerías cargadas bajo demanda solo al pulsar el botón, para no
+// penalizar la carga normal del selector.
+const JSPDF_URL     = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
+const AUTOTABLE_URL = 'https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js';
+let _pdfLibPromise = null;
+
+function cargarScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => { s.remove(); reject(new Error('No se pudo cargar ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+
+function cargarLibreriaPdf() {
+  if (window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable) return Promise.resolve();
+  if (!_pdfLibPromise) {
+    _pdfLibPromise = cargarScript(JSPDF_URL)
+      .then(() => cargarScript(AUTOTABLE_URL))
+      .catch(e => { _pdfLibPromise = null; throw e; });
+  }
+  return _pdfLibPromise;
+}
+
+// Mismos filtros que buildSummary(): lo que se ve en el resumen es lo que sale en el borrador.
+function recogerSeleccionBorrador() {
+  const es = LANG === 'es';
+  const areas = [];
+  let totalSinIva = 0;
+  AREAS.forEach(area => {
+    const filas = [];
+    getAllItems(area).forEach(item => {
+      if ((QTY[item.id] || 0) <= 0 || ELIMINAR[item.id]) return;
+      const qty = QTY[item.id];
+      const p = PRICE[item.id] !== undefined ? PRICE[item.id] : item.price;
+      const descuentoPct = DESCUENTO[item.id] || 0;
+      const total = calcTotal(p, qty, descuentoPct);
+      if (total) totalSinIva += total;
+      const detalle = [es ? item.desc_es : item.desc_en, es ? item.comment_es : item.comment_en].filter(Boolean).join(' · ');
+      filas.push({
+        nombre: (es ? item.name_es : item.name_en) + (ESTADO[item.id] === 'Firmado' ? (es ? ' (ya firmado)' : ' (already signed)') : ''),
+        detalle, qty, precio: p, descuento: descuentoPct, total, nota: NOTES[item.id] || ''
+      });
+    });
+    (CUSTOM[area.key] || []).forEach(c => {
+      if (!((c.qty > 0 || c.name) && !ELIMINAR[c.id])) return;
+      const total = calcTotal(c.price, c.qty, c.descuento_pct);
+      if (total) totalSinIva += total;
+      filas.push({
+        nombre: (c.name || (es ? '(Extra sin nombre)' : '(Unnamed extra)')) + (c.estado === 'Firmado' ? (es ? ' (ya firmado)' : ' (already signed)') : ''),
+        detalle: '', qty: c.qty, precio: c.price, descuento: c.descuento_pct || 0, total, nota: c.notes || ''
+      });
+    });
+    if (filas.length) areas.push({ titulo: es ? area.label_es : area.label_en, filas });
+  });
+  return { areas, totalSinIva };
+}
+
+async function descargarBorrador() {
+  const btn = document.getElementById('btn-borrador');
+  const sel = recogerSeleccionBorrador();
+  if (!sel.areas.length) {
+    alert(LANG === 'es' ? 'No hay ningún extra seleccionado.' : 'No extras selected.');
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = LANG === 'es' ? 'Generando…' : 'Generating…'; }
+  try {
+    await cargarLibreriaPdf();
+    generarPdfBorrador(sel);
+  } catch (e) {
+    console.error('Error borrador:', e);
+    alert(LANG === 'es'
+      ? 'No se pudo generar el borrador. Comprueba la conexión e inténtalo de nuevo.'
+      : 'Could not generate the draft. Check your connection and try again.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = LANG === 'es' ? 'Descargar borrador ⬇' : 'Download draft ⬇'; }
+  }
+}
+
+function generarPdfBorrador(sel) {
+  const es = LANG === 'es';
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const M = 15;
+  const ahora = new Date();
+  const fecha = ahora.toLocaleDateString('es-ES');
+  const hora  = ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  // La fuente estándar del PDF no tiene ² ni ³ → se sustituyen para que no desaparezcan
+  const t = s => String(s ?? '').replace(/²/g, '2').replace(/³/g, '3');
+  const eur = n => (n === null || n === undefined) ? (es ? 'Sin precio' : 'No price') : fmtEur(n);
+  const cliente = (document.getElementById('cName')?.value || '').trim();
+  const observ  = (document.getElementById('cNotes')?.value || '').trim();
+  const tipo = CONTRATO ? (es ? 'Extras de contrato' : 'Contract extras')
+             : POST_ENTREGA ? (es ? 'Extras post-entrega' : 'Post-delivery extras')
+             : (es ? 'Extras' : 'Extras');
+
+  // Cabecera
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(17, 17, 17);
+  doc.text('SERENA BREEZE', M, 20);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(176, 0, 32);
+  doc.text(es ? 'BORRADOR DE EXTRAS — SIN VALIDEZ CONTRACTUAL' : 'EXTRAS DRAFT — NOT CONTRACTUALLY BINDING', M, 26);
+  doc.setTextColor(107, 114, 128); doc.setFontSize(9);
+  doc.text(fecha, W - M, 20, { align: 'right' });
+
+  const info = [
+    [es ? 'Promoción' : 'Development', t(SESSION_PROMO)],
+    [es ? 'Vivienda' : 'Property', t(SESSION_CODIGO)],
+    [es ? 'Tipo' : 'Type', tipo],
+  ];
+  if (cliente) info.push([es ? 'Cliente' : 'Client', t(cliente)]);
+  if (observ)  info.push([es ? 'Observaciones' : 'Notes', t(observ)]);
+
+  doc.autoTable({
+    startY: 32,
+    body: info,
+    theme: 'plain',
+    margin: { left: M, right: M },
+    styles: { font: 'helvetica', fontSize: 9, cellPadding: { top: 1, bottom: 1, left: 0, right: 2 }, textColor: [42, 37, 32] },
+    columnStyles: { 0: { cellWidth: 32, textColor: [107, 114, 128] }, 1: { fontStyle: 'bold' } }
+  });
+
+  // Tabla de extras: una fila-cabecera por área
+  const body = [];
+  sel.areas.forEach(a => {
+    body.push([{ content: t(a.titulo).toUpperCase(), colSpan: 6,
+      styles: { fontStyle: 'bold', fillColor: [247, 246, 244], textColor: [17, 17, 17] } }]);
+    a.filas.forEach(f => {
+      body.push([
+        t(f.detalle ? f.nombre + '\n' + f.detalle : f.nombre),
+        String(f.qty),
+        eur(f.precio),
+        f.descuento ? f.descuento + ' %' : '',
+        eur(f.total),
+        t(f.nota)
+      ]);
+    });
+  });
+
+  doc.autoTable({
+    startY: doc.lastAutoTable.finalY + 6,
+    head: [[ 'Extra', es ? 'Uds.' : 'Units', es ? 'Precio unit.' : 'Unit price', es ? 'Desc.' : 'Disc.', 'Total', es ? 'Comentario' : 'Comment' ]],
+    body,
+    theme: 'grid',
+    margin: { left: M, right: M, top: 20, bottom: 20 },
+    styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2, lineColor: [224, 221, 216], lineWidth: 0.2, textColor: [42, 37, 32], valign: 'middle' },
+    headStyles: { fillColor: [17, 17, 17], textColor: [255, 255, 255], fontStyle: 'normal', fontSize: 8 },
+    columnStyles: {
+      0: { cellWidth: 'auto' },
+      1: { cellWidth: 12, halign: 'center' },
+      2: { cellWidth: 24, halign: 'right' },
+      3: { cellWidth: 14, halign: 'center' },
+      4: { cellWidth: 24, halign: 'right' },
+      5: { cellWidth: 36 }
+    }
+  });
+
+  // Totales
+  let y = doc.lastAutoTable.finalY + 8;
+  if (y + 24 > H - 20) { doc.addPage(); y = 25; }
+  const iva = sel.totalSinIva * IVA_RATE;
+  const lineas = [
+    [es ? 'Total extras (sin IVA)' : 'Total extras (excl. VAT)', fmtEur(sel.totalSinIva), false],
+    [`${es ? 'IVA' : 'VAT'} (${Math.round(IVA_RATE * 100)}%)`, fmtEur(iva), false],
+    [es ? 'Total con IVA' : 'Total incl. VAT', fmtEur(sel.totalSinIva + iva), true],
+  ];
+  lineas.forEach(([lbl, val, bold]) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.setFontSize(bold ? 11 : 9.5);
+    doc.setTextColor(bold ? 17 : 107, bold ? 17 : 114, bold ? 17 : 128);
+    doc.text(lbl, W - M - 45, y, { align: 'right' });
+    doc.setTextColor(17, 17, 17);
+    doc.text(val, W - M, y, { align: 'right' });
+    y += bold ? 7 : 6;
+  });
+
+  // Marca de agua + pie en todas las páginas
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i);
+    doc.saveGraphicsState();
+    doc.setGState(new doc.GState({ opacity: 0.08 }));
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(90); doc.setTextColor(176, 0, 32);
+    const marca = es ? 'BORRADOR' : 'DRAFT';
+    const w = doc.getTextWidth(marca);
+    const cx = W / 2, cy = H / 2, k = Math.SQRT1_2;
+    doc.text(marca, cx - (w / 2) * k, cy + (w / 2) * k, { angle: 45 });
+    doc.restoreGraphicsState();
+
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(150, 150, 150);
+    doc.text(es
+      ? `Borrador generado el ${fecha} a las ${hora}. No se ha guardado ni enviado: no es un presupuesto válido.`
+      : `Draft generated on ${fecha} at ${hora}. Not saved or sent: this is not a valid quote.`, M, H - 10);
+    doc.text(`${i} / ${n}`, W - M, H - 10, { align: 'right' });
+  }
+
+  const iso = ahora.toISOString().slice(0, 10);
+  doc.save(`${es ? 'BORRADOR extras' : 'DRAFT extras'} ${SESSION_CODIGO || ''} ${iso}.pdf`);
 }
 
 // ─── VIVIENDAS ───────────────────────────────────────────────────────
@@ -2190,6 +2401,7 @@ function setLang(lang) {
     if (gtLbl) gtLbl.textContent = lang === 'es' ? 'Total extras (sin IVA)' : 'Total extras (excl. VAT)';
     confirmEl.querySelectorAll('.btn-back').forEach(b => b.textContent = lang === 'es' ? '← Anterior' : '← Back');
     confirmEl.querySelectorAll('.btn-submit').forEach(b => b.textContent = lang === 'es' ? 'Confirmar extras →' : 'Confirm extras →');
+    const bb = document.getElementById('btn-borrador'); if (bb && !bb.disabled) bb.textContent = lang === 'es' ? 'Descargar borrador ⬇' : 'Download draft ⬇';
     const formTitle = confirmEl.querySelector('.form-title');
     if (formTitle) formTitle.textContent = lang === 'es' ? 'Datos de la vivienda' : 'Property details';
     const lp = document.getElementById('lbl-promo');   if (lp) lp.textContent = lang === 'es' ? 'Promoción' : 'Development';
