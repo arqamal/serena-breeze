@@ -1108,9 +1108,23 @@ document.addEventListener('DOMContentLoaded', () => {
     return m ? m[3] + '/' + m[2] + '/' + m[1] : String(iso || '');
   }
 
+  const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  function isoConDia(iso) {
+    const d = new Date(String(iso) + 'T12:00:00');
+    return isNaN(d.getTime()) ? isoADisplay(iso) : DIAS_SEMANA[d.getDay()] + ' ' + isoADisplay(iso);
+  }
+
+  // Fecha que puso la herramienta sola (no el usuario). Si la página se queda
+  // abierta de un día para otro, al volver a la pestaña se pone la de hoy;
+  // una fecha elegida a mano no se toca. (01/12/2026 se procesó con la fecha
+  // del día anterior por quedarse la página abierta desde la víspera.)
+  let fechaTxAuto = null;
   function entrarTranscripcion() {
     const f = document.getElementById('tx-fecha');
-    if (!f.value) f.value = hoyIso();
+    if (!f.value || f.value === fechaTxAuto) {
+      f.value = hoyIso();
+      fechaTxAuto = f.value;
+    }
     cargarPropuestas();
   }
 
@@ -1246,9 +1260,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (textoOriginal.length < 200) { alert('Pega o carga la transcripción (parece vacía o demasiado corta).'); return; }
     if (textoOriginal.length > MAX_CARACTERES_TRANSCRIPCION) { alert(MOTIVOS_TX.transcripcion_larga); return; }
 
+    // La fecha de la reunión decide en qué acta entra todo lo que se acepte:
+    // se confirma siempre, con el día de la semana, y avisando si no es hoy.
     const pendientesMismaFecha = propuestasActuales.length;
-    if (pendientesMismaFecha && !confirm('Ya hay ' + pendientesMismaFecha + ' propuestas sin revisar del ' + isoADisplay(fecha) +
-      '. Si vuelves a procesar, se sustituyen por las nuevas (lo ya aceptado o descartado no se toca). ¿Continuar?')) return;
+    let aviso = 'Vas a procesar la transcripción como reunión del ' + isoConDia(fecha).toUpperCase() + '.';
+    if (fecha !== hoyIso()) aviso += '\n\n⚠ Esa fecha NO es hoy (' + isoConDia(hoyIso()) + '). Lo que aceptes irá al acta del ' + isoADisplay(fecha) + '.';
+    if (pendientesMismaFecha) aviso += '\n\nYa hay ' + pendientesMismaFecha + ' propuestas sin revisar de esa fecha: se sustituyen por las nuevas (lo ya aceptado o descartado no se toca).';
+    if (!confirm(aviso + '\n\n¿Continuar?')) return;
 
     const btn = document.getElementById('btnProcesarTx');
     txEnCurso = true;
@@ -1375,7 +1393,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const empty = document.getElementById('prop-empty');
     empty.style.display = n ? 'none' : 'block';
     empty.textContent = 'No hay propuestas pendientes de revisar para el ' + isoADisplay(document.getElementById('tx-fecha').value) + '.';
-    document.getElementById('prop-titulo').textContent = '2 · Revisar propuestas' + (n ? ' (' + n + ')' : '');
+    const fechaTx = document.getElementById('tx-fecha').value;
+    document.getElementById('prop-titulo').textContent = '2 · Revisar propuestas' + (fechaTx ? ' · ' + isoConDia(fechaTx) : '') + (n ? ' (' + n + ')' : '');
     document.getElementById('btnAceptarTodas').disabled = !n;
   }
 
