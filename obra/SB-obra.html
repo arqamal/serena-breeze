@@ -409,6 +409,31 @@
   .df-lista { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
   .df-lista li + li { margin-top: 4px; }
   .dlg details.df-acta > div { max-height: none; }
+  /* Fotos de los puntos (actas en Word, 02/12/2026): deslizante en la tarjeta, rejilla en la ficha y en «Actas» */
+  .marca svg { vertical-align: -1px; }
+  .df-desl { margin: 2px 0 0; display: flex; flex-direction: column; gap: 6px; cursor: default; }
+  .df-desl-marco { position: relative; aspect-ratio: 4 / 3; background: var(--off-white); border: 1px solid var(--border); overflow: hidden; }
+  .df-desl-marco a { display: block; width: 100%; height: 100%; cursor: zoom-in; }
+  .df-desl-marco img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .df-desl-ant, .df-desl-sig { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 48px; border: none; background: rgba(17,17,17,.6); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+  .df-desl-ant { left: 0; }
+  .df-desl-sig { right: 0; }
+  .df-desl-ant:hover, .df-desl-sig:hover, .df-desl-ant:focus-visible, .df-desl-sig:focus-visible { background: rgba(17,17,17,.88); }
+  .df-desl figcaption { font-size: 12px; line-height: 1.4; color: var(--slate); }
+  .df-desl-n { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 500; margin-right: 4px; }
+  .df-fotos { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .df-fotos li { display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.35; min-width: 0; }
+  .df-fotos .foto { aspect-ratio: 4 / 3; }
+  .df-fotos .foto a { display: block; width: 100%; height: 100%; cursor: zoom-in; }
+  .df-fotos .meta { overflow-wrap: anywhere; }
+  .df-fotos .btn-texto { min-height: 0; }
+  .df-otras { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .df-otras h4 { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; font-weight: 500; color: var(--text); }
+  .df-otras .df-otras-obra { font-size: 12px; color: var(--slate); margin-top: 4px; }
+  details.df-avisos > summary { cursor: pointer; font-weight: 500; }
+  details.df-avisos .df-lista { margin-top: 8px; }
+  .df-progreso { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .df-progreso progress { width: 100%; height: 8px; accent-color: var(--black); }
   /* Historial y deshacer */
   #hi-intro { margin: 0 20px 12px; }
   #hi-lista { margin: 0 20px; }
@@ -940,7 +965,7 @@
     <div id="df-cont"></div>
   </section>
   <input type="file" id="input-df" accept=".json,application/json" class="oculto">
-  <input type="file" id="input-df-pdf" accept=".pdf,application/pdf" class="oculto">
+  <input type="file" id="input-df-pdf" accept=".pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="oculto">
 
   <!-- HISTORIAL: deshacer acciones (oficina técnica, todas; el resto, las suyas de hoy) -->
   <section id="sec-historial" class="oculto">
@@ -1896,6 +1921,12 @@ document.querySelectorAll('[data-foto]').forEach(b => b.addEventListener('click'
 ['input-camara', 'input-galeria'].forEach(id => $(id).addEventListener('change', anadirFotos));
 
 function anadirFotos(e) {
+  if (fotoDestino === 'df') {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    subirFotosDF(files);
+    return;
+  }
   if (fotoDestino === 'ficha') {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -2801,8 +2832,8 @@ const TEXTO_HISTORIAL = {
   'reunion:enviar': 'Acta enviada', 'reunion:acta': 'Acta guardada', 'reunion:editar': 'Reunión cambiada', 'reunion:anular': 'Reunión anulada',
   'df:importar': 'Acta de la DF', 'df:editar': 'Cambio', 'df:ejecutado': 'Marcado ejecutado', 'df:reabrir': 'Vuelve a pendiente',
   'df:comentar': 'Comentario', 'df:borrar_comentario': 'Comentario quitado', 'df:borrar': 'Borrado', 'df:deshacer': 'Deshecho', 'df:rehacer': 'Rehecho',
-  'df_acta:importar': 'Acta importada', 'df_acta:pdf': 'PDF del acta guardado', 'df_acta:pdf_fallido': 'PDF del acta NO guardado',
-  'df:descartar': 'Descartado', 'df:recuperar': 'Recuperado'
+  'df_acta:importar': 'Acta importada', 'df_acta:pdf': 'Archivo del acta guardado', 'df_acta:pdf_fallido': 'Archivo del acta NO guardado',
+  'df:descartar': 'Descartado', 'df:recuperar': 'Recuperado', 'df:fotos': 'Fotos'
 };
 let NUM_HISTORIAL = 0;
 async function cargarHistorial(id) {
@@ -2967,6 +2998,12 @@ let DF_OK_URL = '';       // enlace que acompaña al aviso de «BD Decisiones DF
 let DF_ABIERTA = null;    // tarjeta pendiente desplegada para rellenar sin abrir la ficha
 let DF_FOCO = false;      // al desplegarla, el foco a su primer campo
 let NUM_HIST_DF = 0;
+const DF_DESL = {};       // foto a la vista en el deslizante de cada tarjeta desplegada: { 'DF-012': 2 }
+const MAX_FOTOS_DF = 10;  // fotos que se añaden a mano de una vez
+const MAX_BYTES_ACTA_DF = 20 * 1024 * 1024;
+const MIMES_FOTO_DF = ['image/jpeg', 'image/png', 'image/webp'];
+let ESPERA_REINTENTO_DF = 800;   // ms antes de reintentar una subida (se alarga en cada intento)
+let DF_IDX = { fuente: null, mapa: null };   // fotos por punto, ya ordenadas (se rehace al recargar los datos)
 
 const dfPuntos = () => (D && D.df_puntos) || [];
 const dfPorId = (id) => dfPuntos().find(p => p.id === id);
@@ -2979,17 +3016,82 @@ const dfDescartado = (p) => verdadero(p.descartado);
 const dfListo = (p) => verdadero(p.ejecutado) || dfFinal(p.estado_df) || dfDescartado(p);
 const dfMarcable = (p) => p.apartado === 'Seguimiento' || p.apartado === 'Tarea';
 const nActa = (n) => (n === '' || n === null || n === undefined ? '' : 'Acta ' + String(n).padStart(2, '0'));
+// Se despliega el pendiente de seguimiento o tarea (para rellenarlo en la tarjeta) y cualquier punto con fotos (para verlas)
+const dfRellenable = (p) => dfMarcable(p) && !dfListo(p) && (puede('editar_df') || puede('comentar_df'));
+const dfDesplegable = (p) => dfRellenable(p) || dfFotosDe(p.id).length > 0;
 const numCodigo = (c) => Number((/\d+/.exec(String(c || '')) || [0])[0]);
 // Dentro de la misma fecha (o acta), el código más alto arriba: SE-01 abajo del todo
 const porCodigo = (a, b) => numCodigo(b.codigo) - numCodigo(a.codigo);
 const mayorPrimero = (x, y) => (x < y ? 1 : x > y ? -1 : 0);
 // Lo más nuevo arriba: avance por fecha; seguimiento y decisiones por el acta en que aparecieron;
 // tareas por su fecha de alta; lo listo, por el día en que se ejecutó (o el acta que lo confirmó)
-const ordenAvanceDF = (a, b) => mayorPrimero(String(a.fecha_alta), String(b.fecha_alta)) || mayorPrimero(Number(a.acta_origen) || 0, Number(b.acta_origen) || 0);
+// Avance (una tarjeta por AO-xx, que se pone al día con cada acta): arriba lo que salió en el acta más reciente
+const ordenAvanceDF = (a, b) => mayorPrimero(Number(a.ultima_acta) || Number(a.acta_origen) || 0, Number(b.ultima_acta) || Number(b.acta_origen) || 0) ||
+  mayorPrimero(String(a.fecha_alta), String(b.fecha_alta)) || mayorPrimero(Number(a.acta_origen) || 0, Number(b.acta_origen) || 0) || porCodigo(a, b);
 const ordenOrigenDF = (a, b) => mayorPrimero(Number(a.acta_origen) || 0, Number(b.acta_origen) || 0) || porCodigo(a, b);
 const ordenAltaDF = (a, b) => mayorPrimero(String(a.fecha_alta || ''), String(b.fecha_alta || '')) || porCodigo(a, b);
 const fechaListoDF = (p) => soloFecha(p.fecha_ejecucion) || soloFecha(p.fecha_descarte) || (dfActaPorNumero(p.confirmado_df) || {}).fecha || '';
 const ordenListoDF = (a, b) => mayorPrimero(String(fechaListoDF(a)), String(fechaListoDF(b))) || porCodigo(a, b);
+// ── Fotos (actas en Word, 02/12/2026): una fila de «DF fotos» por foto, con los puntos que la citan ──
+const dfFotosTodas = () => (D && D.df_fotos) || [];
+const puntosDeFotoDF = (f) => String(f.puntos || '').split(',').map(x => x.trim()).filter(Boolean);
+const deActaDF = (f) => String(f.numero_acta === undefined || f.numero_acta === null ? '' : f.numero_acta) !== '';
+// Las del acta, con la fecha de su acta; las añadidas a mano, con el momento en que se añadieron
+const fechaFotoDF = (f) => (deActaDF(f) ? soloFecha((dfActaPorNumero(f.numero_acta) || {}).fecha) : String(f.creado || ''));
+// Fotos de un punto: lo más nuevo primero (por acta; dentro del acta, en el orden del acta)
+function dfFotosDe(id) {
+  const todas = dfFotosTodas();
+  if (DF_IDX.fuente !== todas) {
+    const mapa = new Map();
+    todas.forEach((f, i) => puntosDeFotoDF(f).forEach(pid => { if (!mapa.has(pid)) mapa.set(pid, []); mapa.get(pid).push({ f, i, fecha: fechaFotoDF(f) }); }));
+    mapa.forEach(l => l.sort((a, b) => mayorPrimero(a.fecha, b.fecha) || mayorPrimero(Number(a.f.numero_acta) || 0, Number(b.f.numero_acta) || 0) || a.i - b.i));
+    DF_IDX = { fuente: todas, mapa };
+  }
+  return (DF_IDX.mapa.get(id) || []).map(x => x.f);
+}
+const pieFotoDF = (f, conActa) => [conActa === false ? '' : deActaDF(f) ? nActa(f.numero_acta) : 'Añadida ' + fechaDM(f.creado), f.ref, f.zona, f.pie].filter(Boolean).join(' · ');
+// Una foto en rejilla (ficha del punto y «Otras fotos de la visita»); al pulsarla, en grande
+function fotoRejillaDF(f, quitar, conActa) {
+  const src = urlArchivo(f.url);
+  if (!src) return '';
+  const pie = pieFotoDF(f, conActa);
+  return `<li><div class="foto"><a href="${esc(src)}" target="_blank" rel="noopener" aria-label="Ver en grande: ${esc(pie || 'foto')}"><img src="${esc(src)}" alt="${esc(f.pie || f.ref || 'Foto')}" loading="lazy"></a></div>` +
+    (pie ? `<span class="meta">${esc(pie)}</span>` : '') +
+    (quitar ? `<button type="button" class="btn-texto" data-accion="df-foto-quitar" data-id="${esc(f.id)}">Quitar</button>` : '') + '</li>';
+}
+// Deslizante de la tarjeta desplegada: una foto, flechas a los lados y «2/5»; al pulsar la foto, en grande
+function deslizanteDF(p, fotos) {
+  const n = fotos.length;
+  let i = DF_DESL[p.id] || 0;
+  if (!(i >= 0 && i < n)) i = 0;
+  DF_DESL[p.id] = i;
+  const f = fotos[i];
+  const src = urlArchivo(f.url);
+  const pie = pieFotoDF(f);
+  const id = esc(p.id);
+  return `<figure class="df-desl" data-desl="${id}" role="group" aria-label="Fotos de ${esc(p.codigo || p.apartado)}">
+    <div class="df-desl-marco">
+      <a href="${esc(src)}" target="_blank" rel="noopener" aria-label="Ver en grande la foto ${i + 1} de ${n}"><img src="${esc(src)}" alt="${esc(f.pie || f.ref || 'Foto')}"></a>
+      ${n > 1 ? `<button type="button" class="df-desl-ant" data-accion="df-foto-mover" data-id="${id}" data-paso="-1" aria-label="Foto anterior">‹</button><button type="button" class="df-desl-sig" data-accion="df-foto-mover" data-id="${id}" data-paso="1" aria-label="Foto siguiente">›</button>` : ''}
+    </div>
+    <figcaption><span class="df-desl-n">${i + 1}/${n}</span>${esc(pie)}</figcaption>
+  </figure>`;
+}
+// Otra foto en el deslizante, sin repintar el resto (el foco se queda en la misma flecha)
+function moverFotoDF(id, paso, foco) {
+  const p = dfPorId(id);
+  const fotos = p ? dfFotosDe(id) : [];
+  if (fotos.length < 2) return;
+  DF_DESL[id] = ((DF_DESL[id] || 0) + paso + fotos.length) % fotos.length;
+  const buscar = () => Array.from($('df-cont').querySelectorAll('.df-desl')).find(x => x.dataset.desl === id);
+  const fig = buscar();
+  if (!fig) return;
+  fig.outerHTML = deslizanteDF(p, fotos);
+  const nuevo = buscar();
+  const el = nuevo && nuevo.querySelector(foco === 'ant' ? '.df-desl-ant' : foco === 'sig' ? '.df-desl-sig' : 'a');
+  if (el) el.focus({ preventScroll: true });
+}
+
 function nombreObra(o) { const m = /^(\d+)S([BV])$/.exec(o); return m ? (m[2] === 'B' ? 'Serena Breeze ' : 'Serena Golf ') + m[1] : o; }
 function dfObras() {
   const lista = S.listas.obras || [];
@@ -3007,7 +3109,7 @@ function dfEnFiltro(p) {
 const MENSAJES_DF = {
   acta_invalida: 'El archivo no es un acta de la dirección facultativa',
   acta_ya_importada: 'Esa acta ya está importada',
-  acta_anterior: 'Ya hay importada un acta más reciente (la nº {d}): no se puede importar una anterior encima',
+  acta_anterior: 'Ya hay importada un acta más reciente (la nº {d}): no se puede importar una anterior encima. Si se van a volver a importar todas desde el Word, antes hay que ejecutar reiniciarDF() en Apps Script.',
   faltan_resoluciones: 'Falta decidir en algún punto dudoso si es el mismo o uno nuevo.',
   enlace_repetido: 'Has elegido el mismo punto ({d}) para dos del acta: cada uno solo puede ser el mismo que uno.',
   sin_cambios: 'No has cambiado nada.',
@@ -3016,16 +3118,23 @@ const MENSAJES_DF = {
   obra_invalida: 'El acta trae una obra que no está en la lista de obras de la Sheet ({d}).',
   obra_repetida: 'El acta trae la misma obra dos veces ({d}).',
   falta_estructura: 'Falta preparar la Sheet: hay que ejecutar crearEstructuraObras() en Apps Script.',
-  formato_invalido: 'Ese archivo no es un PDF.',
+  formato_invalido: 'Ese archivo no es un PDF ni un Word (.docx).',
   falta_carpeta: 'Falta la carpeta de actas en _config (id_carpeta_actas): hay que ejecutar crearCarpetasDrive() en Apps Script.',
   ya_ejecutado: 'Está marcado como ejecutado: quítale antes esa marca desde su ficha.',
   descartado: 'Está descartado: recupéralo antes desde su ficha.',
-  archivo_grande: 'El PDF es demasiado grande (máximo 20 MB).',
+  archivo_grande: 'El archivo es demasiado grande (máximo 20 MB).',
+  falta_archivo: 'El archivo está vacío.',
+  fotos_sin_subir: 'Faltan fotos por subir a Drive ({d}).',
+  foto_de_otro_punto: 'Esa foto ya no está en este punto: cierra la ficha y vuelve a abrirla.',
+  fotos_invalidas: 'Alguna foto no tiene un enlace de Drive válido.',
+  foto_ilegible: 'El navegador no puede leer la imagen ({d}).',
   falta_carpeta_df: 'Falta la carpeta «Decisiones DF» en _config: hay que ejecutar crearCarpetasDrive() en Apps Script.',
   error_drive: 'Drive no ha respondido bien'
 };
 function textoErrorDF(r) {
   if (r.motivo === 'falta_estructura' && r.detalle === 'descartado') return 'Falta preparar la Sheet para descartar: hay que volver a ejecutar crearEstructuraObras() en Apps Script.';
+  if (r.motivo === 'falta_estructura' && r.detalle === 'DF fotos') return 'Falta la pestaña «DF fotos» en la Sheet: hay que volver a ejecutar crearEstructuraObras() en Apps Script.';
+  if (r.motivo === 'falta_carpeta' && /id_carpeta_fotos_df/.test(r.detalle || '')) return 'Falta la carpeta «Fotos DF» en _config (id_carpeta_fotos_df): hay que ejecutar crearCarpetasDrive() en Apps Script.';
   const m = MENSAJES_DF[r.motivo];
   if (!m) return textoError(r);
   if (m.indexOf('{d}') !== -1) return m.replace('{d}', r.detalle || '');
@@ -3053,13 +3162,20 @@ function prepararDF() {
     const t = e.target.closest('.df-tarjeta[data-desplegable]');
     if (!t) return;
     const toggle = e.target.closest('[data-df-toggle]');
-    if (!toggle && e.target.closest('a, button, input, textarea, select, label, form, [data-accion]')) return;
+    if (!toggle && e.target.closest('a, button, input, textarea, select, label, form, [data-accion], .df-desl')) return;
     if (!toggle && window.getSelection && String(window.getSelection())) return;   // seleccionando texto
     DF_ABIERTA = DF_ABIERTA === t.dataset.desplegable ? null : t.dataset.desplegable;
     DF_FOCO = !!DF_ABIERTA;
     pintarDF();
   });
   $('df-cont').addEventListener('keydown', (e) => {
+    const desl = (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target.closest && e.target.closest('.df-desl');
+    if (desl) {
+      e.preventDefault();
+      const c = e.target.classList;
+      moverFotoDF(desl.dataset.desl, e.key === 'ArrowLeft' ? -1 : 1, c.contains('df-desl-ant') ? 'ant' : c.contains('df-desl-sig') ? 'sig' : 'enlace');
+      return;
+    }
     if (e.key !== 'Escape' || !DF_ABIERTA) return;
     const id = DF_ABIERTA;
     DF_ABIERTA = null;
@@ -3094,7 +3210,7 @@ function pintarDF() {
     ? '<div class="aviso">Falta preparar la Sheet para las actas de la dirección facultativa: hay que ejecutar crearEstructuraObras() en Apps Script.</div>'
     : ult ? `<span>Última acta: <strong>${esc(nActa(ult.numero))} · ${esc(fechaDMA(ult.fecha))}</strong>${ult.tipo ? ' · ' + esc(ult.tipo) : ''}</span>` +
         (ult.proxima ? `<span>Próxima visita o reunión: <strong>${esc(fechaDMA(ult.proxima))}</strong></span>` : '') +
-        (ult.pdf ? `<a href="${esc(urlArchivo(ult.pdf))}" target="_blank" rel="noopener">Ver el PDF del acta</a>` : '')
+        (ult.pdf ? `<a href="${esc(urlArchivo(ult.pdf))}" target="_blank" rel="noopener">Ver el acta</a>` : '')
     : '';
   const enlace = DF_OK_URL ? ` <a href="${esc(DF_OK_URL)}" target="_blank" rel="noopener">Abrir el documento</a>` : '';
   DF_OK_URL = '';
@@ -3107,7 +3223,7 @@ function pintarDF() {
   }
   const lista = dfPuntos().filter(dfEnFiltro);
   const conFiltro = FILTRO_DF.resp || FILTRO_DF.q ? ' con ese filtro' : '';
-  if (DF_ABIERTA && !lista.some(p => p.id === DF_ABIERTA && dfMarcable(p) && !dfListo(p))) DF_ABIERTA = null;
+  if (DF_ABIERTA && !lista.some(p => p.id === DF_ABIERTA && dfDesplegable(p))) DF_ABIERTA = null;
   const sugerencias = editar ? `<datalist id="df-resps-l">${sugerenciasResponsableDF().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : '';
   $('df-cont').innerHTML = ok + sugerencias + (FILTRO_DF.obra ? [FILTRO_DF.obra] : obras).map(o => bloqueDF(o, lista.filter(p => p.obra === o), conFiltro)).join('');
   if (DF_FOCO && DF_ABIERTA) {
@@ -3162,17 +3278,31 @@ function confirmacionDF(p) {
   return { clase: '', texto: 'Falta que lo confirme la DF' };
 }
 
+// Título de la tarjeta: el código; el avance sin código (párrafo suelto o acta antigua), su acta y fecha
+const tituloTarjetaDF = (p) => (p.apartado === 'Avance' && !p.codigo ? nActa(p.acta_origen) + ' · ' + fechaDMA(p.fecha_alta) : (p.codigo || p.apartado));
+
 function tarjetaDF(p) {
   const listo = dfListo(p);
   const marcas = [];
+  const titulo = tituloTarjetaDF(p);
+  // Se despliega para rellenarla (pendiente de seguimiento o tarea) o para ver sus fotos (deslizante)
+  const fotos = dfFotosDe(p.id);
+  const rellenable = dfRellenable(p);
+  const desplegable = rellenable || fotos.length > 0;
+  const abierta = desplegable && DF_ABIERTA === p.id;
+  const toggle = desplegable ? `<button type="button" class="df-toggle" data-df-toggle="${esc(p.id)}" aria-expanded="${abierta}" aria-label="${abierta ? 'Plegar' : rellenable ? 'Rellenar aquí' : 'Ver las fotos de'} ${esc(titulo)}">${abierta ? '▴' : '▾'}</button>` : '';
+  const atrib = (clases) => `class="pend df-tarjeta${clases}${desplegable ? ' desplegable' : ''}${abierta ? ' abierta' : ''}"${desplegable ? ` data-desplegable="${esc(p.id)}"` : ''}`;
+  const marcaFotos = fotos.length ? `<span class="marca" title="${plural(fotos.length, 'foto', 'fotos')}">${ICONO_FOTO} ${fotos.length}</span>` : '';
+  const desl = abierta && fotos.length ? deslizanteDF(p, fotos) : '';
   if (dfDescartado(p)) {
     const quien = p.descartado_por ? ' · ' + esc(p.descartado_por) : '';
     const n = dfComentarios(p.id).length;
-    return `<article class="pend df-tarjeta listo df-desc">
-      <div class="df-cab"><button type="button" class="enlace-fila" data-accion="df-abrir" data-id="${esc(p.id)}">${esc(p.codigo || p.apartado)}</button>${p.apartado === 'Seguimiento' && p.ubicacion ? `<span class="meta">${esc(p.ubicacion)}</span>` : ''}</div>
+    return `<article ${atrib(' listo df-desc')}>
+      <div class="df-cab"><button type="button" class="enlace-fila" data-accion="df-abrir" data-id="${esc(p.id)}">${esc(titulo)}</button>${p.apartado === 'Seguimiento' && p.ubicacion ? `<span class="meta">${esc(p.ubicacion)}</span>` : ''}${toggle}</div>
       <div class="df-texto">${esc(p.texto)}</div>
       ${p.motivo_descarte ? `<div class="meta">Motivo: <strong>${esc(p.motivo_descarte)}</strong></div>` : ''}
-      <div class="marcas"><span class="marca gris">Descartado ${esc(fechaDM(p.fecha_descarte))}${quien}</span>${n ? `<span class="marca">${plural(n, 'comentario', 'comentarios')}</span>` : ''}</div>
+      <div class="marcas"><span class="marca gris">Descartado ${esc(fechaDM(p.fecha_descarte))}${quien}</span>${n ? `<span class="marca">${plural(n, 'comentario', 'comentarios')}</span>` : ''}${marcaFotos}</div>
+      ${desl}
     </article>`;
   }
   if (verdadero(p.urgente) && !listo) marcas.push('<span class="marca roja">Urgente</span>');
@@ -3189,21 +3319,23 @@ function tarjetaDF(p) {
   if (verdadero(p.comun)) marcas.push('<span class="marca">Común a todas las obras</span>');
   const n = dfComentarios(p.id).length;
   if (n) marcas.push(`<span class="marca">${plural(n, 'comentario', 'comentarios')}</span>`);
+  if (marcaFotos) marcas.push(marcaFotos);
   const meta = [];
+  if (p.apartado === 'Avance') {
+    if (p.ubicacion) meta.push(esc(p.ubicacion));
+    const ua = p.codigo ? dfActaPorNumero(p.ultima_acta) : null;
+    if (ua) meta.push(esc(nActa(ua.numero) + ' · ' + fechaDM(ua.fecha)));
+  }
   if (p.apartado === 'Seguimiento') { if (p.ubicacion) meta.push(esc(p.ubicacion)); if (p.origen) meta.push(esc(p.origen)); }
   if (p.apartado === 'Tarea' && p.fecha_alta) meta.push('Alta ' + esc(fechaDM(p.fecha_alta)));
   if (p.apartado === 'Decisión' && p.afecta_a) meta.push(esc(p.afecta_a));
-  const titulo = p.apartado === 'Avance' ? nActa(p.acta_origen) + ' · ' + fechaDMA(p.fecha_alta) : (p.codigo || p.apartado);
   const resp = dfMarcable(p) && p.responsable ? `<div class="meta">Responsable: <strong>${esc(p.responsable)}</strong></div>` : '';
-  // Pendiente de seguimiento o tarea: se despliega para rellenar aquí (oficina técnica todo; quien comenta, el comentario)
-  const desplegable = dfMarcable(p) && !listo && (puede('editar_df') || puede('comentar_df'));
-  const abierta = desplegable && DF_ABIERTA === p.id;
-  const toggle = desplegable ? `<button type="button" class="df-toggle" data-df-toggle="${esc(p.id)}" aria-expanded="${abierta}" aria-label="${abierta ? 'Plegar' : 'Rellenar aquí'} ${esc(titulo)}">${abierta ? '▴' : '▾'}</button>` : '';
-  return `<article class="pend df-tarjeta${listo ? ' listo' : ''}${/^no se trata/i.test(String(p.texto)) ? ' df-nada' : ''}${desplegable ? ' desplegable' : ''}${abierta ? ' abierta' : ''}"${desplegable ? ` data-desplegable="${esc(p.id)}"` : ''}>
+  // Pendiente de seguimiento o tarea: al desplegarla se rellena aquí (oficina técnica todo; quien comenta, el comentario)
+  return `<article ${atrib((listo ? ' listo' : '') + (/^no se trata/i.test(String(p.texto)) ? ' df-nada' : ''))}>
     <div class="df-cab"><button type="button" class="enlace-fila" data-accion="df-abrir" data-id="${esc(p.id)}">${esc(titulo)}</button>${meta.length ? `<span class="meta">${meta.join(' · ')}</span>` : ''}${toggle}</div>
     <div class="df-texto">${esc(p.texto)}</div>${resp}
     ${marcas.length ? `<div class="marcas">${marcas.join('')}</div>` : ''}
-    ${abierta ? lineaDF(p) : ''}
+    ${desl}${abierta && rellenable ? lineaDF(p) : ''}
   </article>`;
 }
 
@@ -3332,7 +3464,7 @@ function htmlPuntoDF(p) {
     fila('Común', verdadero(p.comun) ? 'A todas las obras' : '') +
     fila('Responsable en el acta', esc(p.responsable_acta)) +
     fila('Observaciones de la DF', esc(p.observaciones)) +
-    fila(p.apartado === 'Avance' ? 'Acta' : 'Última acta', ult ? esc(nActa(ult.numero) + ' · ' + fechaDMA(ult.fecha)) + (ult.pdf ? ` · <a href="${esc(urlArchivo(ult.pdf))}" target="_blank" rel="noopener">PDF</a>` : '') : esc(nActa(p.ultima_acta))) +
+    fila(p.apartado === 'Avance' && !p.codigo ? 'Acta' : 'Última acta', ult ? esc(nActa(ult.numero) + ' · ' + fechaDMA(ult.fecha)) + (ult.pdf ? ` · <a href="${esc(urlArchivo(ult.pdf))}" target="_blank" rel="noopener">Ver el acta</a>` : '') : esc(nActa(p.ultima_acta))) +
     '</dl>';
 
   let estado = '';
@@ -3384,9 +3516,16 @@ function htmlPuntoDF(p) {
       <div class="botones"><button type="submit" class="btn-negro" id="df-c-guardar">Comentar</button></div>
     </form>` : ''}</section>`;
 
-  const titulo = p.apartado === 'Avance' ? 'Avance de la obra' : (p.codigo ? p.codigo + ' · ' : '') + (p.apartado === 'Decisión' ? 'Decisión' : p.apartado);
+  // Fotos: todas, lo más nuevo primero. Oficina técnica añade (cámara o galería) y quita
+  const fotos = dfFotosDe(p.id);
+  const bloqueFotos = fotos.length || editar ? `<section class="bloque" aria-labelledby="df-h-fotos"><div class="bloque-cab"><h3 id="df-h-fotos">Fotos${fotos.length ? ' · ' + fotos.length : ''}</h3></div>
+    ${fotos.length ? `<ul class="df-fotos">${fotos.map(f => fotoRejillaDF(f, editar)).join('')}</ul>` : '<p class="meta">Sin fotos.</p>'}
+    ${editar ? `<div class="botones" style="justify-content: flex-start"><button type="button" class="btn-peq" data-accion="df-foto-anadir" data-origen="camara">Hacer foto</button><button type="button" class="btn-peq" data-accion="df-foto-anadir" data-origen="galeria">Galería</button><span class="meta" id="df-fotos-estado" role="status"></span></div>` : ''}
+  </section>` : '';
+
+  const titulo = p.apartado === 'Avance' ? (p.codigo ? p.codigo + ' · ' : '') + 'Avance de la obra' : (p.codigo ? p.codigo + ' · ' : '') + (p.apartado === 'Decisión' ? 'Decisión' : p.apartado);
   return cabDlg(esc(p.obra) + ' · ' + esc(p.id), esc(titulo)) +
-    `<p class="df-texto-largo">${esc(p.texto)}</p>` + datos + estado + comentarios +
+    `<p class="df-texto-largo">${esc(p.texto)}</p>` + datos + bloqueFotos + estado + comentarios +
     `<details><summary>Historial</summary><ol class="historial" id="df-hist"><li class="meta">Cargando…</li></ol></details>`;
 }
 
@@ -3476,33 +3615,105 @@ async function quitarComentarioDF(el) {
   await trasDF();
 }
 
+// ── Fotos a mano (oficina técnica, desde la ficha): se reducen, se suben una a una y se añaden al punto ──
+async function subirFotosDF(files) {
+  const p = dfPorId(DF_PUNTO);
+  if (!p || !puede('editar_df')) return;
+  const pon = (t) => { const e = $('df-fotos-estado'); if (e) e.textContent = t; };
+  const imagenes = files.filter(f => /^image\//.test(f.type || 'image/'));
+  const nuevas = imagenes.slice(0, MAX_FOTOS_DF);
+  if (!nuevas.length) return;
+  const botones = Array.from($('dlg-caja').querySelectorAll('[data-accion="df-foto-anadir"]'));
+  botones.forEach(b => { b.disabled = true; });
+  try {
+    const urls = [];
+    for (let i = 0; i < nuevas.length; i++) {
+      pon(`Subiendo foto ${i + 1} de ${nuevas.length}…`);
+      let base64;
+      try { base64 = await reducirFoto(nuevas[i]); } catch (e) { pon(textoErrorDF({ motivo: 'foto_ilegible', detalle: nuevas[i].name || 'foto' })); return; }
+      const r = await conReintentosDF(() => api('df_subir_foto', { nombre: p.obra + ' ' + (p.codigo || p.id) + ' ' + (nuevas[i].name || 'foto'), mime: 'image/jpeg', base64 }), 3);
+      if (DF_PUNTO !== p.id) return;
+      if (!r.ok) { pon(textoErrorDF(r) + (urls.length ? ` (${plural(urls.length, 'foto subida', 'fotos subidas')}, sin añadir).` : '')); return; }
+      urls.push(r.url);
+    }
+    pon('Guardando…');
+    const r = await api('df_fotos', { id_punto: p.id, anadir: urls });
+    if (!r.ok) { pon(textoErrorDF(r)); return; }
+    await trasDF();
+    pon(plural(urls.length, 'foto añadida', 'fotos añadidas') + (imagenes.length > nuevas.length ? ` (como mucho ${MAX_FOTOS_DF} de una vez).` : '.'));
+  } finally {
+    botones.forEach(b => { b.disabled = false; });
+  }
+}
+// Quitar: la del acta deja de ir en este punto (sigue en el acta); la añadida a mano se borra
+async function quitarFotoDF(el) {
+  const p = dfPorId(DF_PUNTO);
+  const f = dfFotosTodas().find(x => x.id === el.dataset.id);
+  if (!p || !f) return;
+  const sola = puntosDeFotoDF(f).length === 1;
+  const msg = deActaDF(f)
+    ? `¿Quitar esta foto de ${p.codigo || p.id}? Sigue en el ${nActa(f.numero_acta).toLowerCase()}${sola ? ', en «Otras fotos de la visita»' : ''}.`
+    : `¿Quitar esta foto de ${p.codigo || p.id}? El archivo sigue guardado en Drive.`;
+  if (!confirm(msg)) return;
+  el.disabled = true;
+  const r = await api('df_fotos', { id_punto: p.id, quitar: [f.id] });
+  if (!r.ok) { el.disabled = false; alert(textoErrorDF(r)); return; }
+  await trasDF();
+}
+// Reintenta una subida a Drive si falla la red o el servidor (no si el archivo no vale)
+async function conReintentosDF(fn, intentos) {
+  let r;
+  for (let n = 1; n <= intentos; n++) {
+    r = await fn();
+    if (r.ok || ['red', 'error', 'error_drive'].indexOf(r.motivo) === -1) return r;
+    if (n < intentos) await new Promise(ok => setTimeout(ok, ESPERA_REINTENTO_DF * n));
+  }
+  return r;
+}
+
 // ── Importar un acta ──
-// Hoy entra con el archivo de datos del acta (.json, formato acta_df) que se saca del PDF.
-// Primero se ve qué haría (nuevos, los que ya estaban y qué cambia, dudosos y los que ya no salen)
-// y no se guarda nada hasta pulsar «Importar». El PDF del acta, si se elige, va a Drive en la misma acción.
+// Entra con el archivo de datos del acta (.json, formato acta_df). Desde el 02/12/2026 lo prepara Claude a partir
+// del Word (versión 2, con las fotos dentro). Primero se ve qué haría (sin las fotos: nuevos, los que ya estaban y qué
+// cambia, dudosos, los que ya no salen y los avisos) y no se guarda nada hasta pulsar «Importar». Entonces se suben a
+// Drive, una a una, las fotos y el archivo del acta (PDF o Word, si se elige) y con sus enlaces se importa el acta en
+// una sola acción (un solo «Deshacer»). Si algo no sube: reintentar (no repite lo ya subido) o importar sin ello.
 function abrirImportarDF() {
   if (!puede('editar_df')) return;
-  DF_IMP = { acta: null, previa: null, pdf: null, error: '' };
+  DF_IMP = { acta: null, previa: null, pdf: null, error: '', urls: {}, pdfSubido: null, fallo: null, subiendo: null };
   pintarImportarDF();
+}
+// Lo que va al Worker: el acta sin las imágenes; cada foto, con su enlace de Drive si ya está subida
+function actaParaEnviarDF(acta, urls) {
+  const a = Object.assign({}, acta);
+  if (Array.isArray(a.fotos)) a.fotos = a.fotos.map(f => ({ ref: f.ref, obra: f.obra, zona: f.zona, pie: f.pie, url: (urls && urls[f.ref]) || f.url || '' }));
+  return a;
+}
+const fotosActaDF = (I) => (I.acta && Number(I.acta.version) === 2 && Array.isArray(I.acta.fotos) ? I.acta.fotos : []);
+const sinImagenDF = (I) => fotosActaDF(I).filter(f => !f.base64 && !f.url);
+function blobDeBase64(b64, mime) {
+  const bin = atob(b64);
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Blob([u], { type: mime });
 }
 const leerArchivoTexto = (f) => new Promise((bien, mal) => { const r = new FileReader(); r.onload = () => bien(String(r.result)); r.onerror = () => mal(r.error); r.readAsText(f, 'utf-8'); });
 const leerArchivoBase64 = (f) => new Promise((bien, mal) => { const r = new FileReader(); r.onload = () => bien(String(r.result).split(',')[1] || ''); r.onerror = () => mal(r.error); r.readAsDataURL(f); });
 
 async function leerActaDF(f) {
   if (!DF_IMP) return;
-  DF_IMP.acta = null; DF_IMP.previa = null; DF_IMP.error = '';
+  Object.assign(DF_IMP, { acta: null, previa: null, error: '', urls: {}, fallo: null });
   let acta = null;
   try { acta = JSON.parse(await leerArchivoTexto(f)); } catch (e) { acta = null; }
   if (!acta || acta.formato !== 'acta_df') {
     DF_IMP.error = /\.(docx?|pdf)$/i.test(f.name)
-      ? 'De momento la herramienta lee el archivo de datos del acta (.json), no el Word ni el PDF.'
+      ? 'La herramienta no lee el Word ni el PDF: necesita el archivo de datos del acta (.json). Pásale el Word a Claude para que lo prepare (lleva las fotos dentro).'
       : 'Ese archivo no es el de datos de un acta de la dirección facultativa.';
     pintarImportarDF();
     return;
   }
   DF_IMP.cargando = true;
   pintarImportarDF();
-  const r = await api('df_importar', { modo: 'previa', acta });
+  const r = await api('df_importar', { modo: 'previa', acta: actaParaEnviarDF(acta, {}) });
   if (!DF_IMP) return;
   DF_IMP.cargando = false;
   if (!r.ok) { DF_IMP.error = textoErrorDF(r); pintarImportarDF(); return; }
@@ -3511,12 +3722,15 @@ async function leerActaDF(f) {
   pintarImportarDF();
 }
 
+// El archivo del acta: PDF o Word (.docx)
+const esArchivoActaDF = (f) => /\.(pdf|docx)$/i.test(f.name) || f.type === 'application/pdf' || f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 async function elegidoPdfDF(f) {
-  if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { alert(MENSAJES_DF.formato_invalido); return; }
+  if (!esArchivoActaDF(f)) { alert(MENSAJES_DF.formato_invalido); return; }
+  if (f.size > MAX_BYTES_ACTA_DF) { alert(MENSAJES_DF.archivo_grande); return; }
   if (DF_PDF_ACTA) {
     const id = DF_PDF_ACTA;
     let base64;
-    try { base64 = await leerArchivoBase64(f); } catch (e) { alert('No se ha podido leer el PDF.'); return; }
+    try { base64 = await leerArchivoBase64(f); } catch (e) { alert('No se ha podido leer el archivo.'); return; }
     const btn = $('dlg-caja').querySelector(`[data-accion="df-pdf"][data-id="${id}"]`) || document.createElement('button');
     const r = await enviando(btn, 'Subiendo…', () => api('df_subir_pdf', { id, base64 }));
     if (!r.ok) { alert(textoErrorDF(r)); return; }
@@ -3525,7 +3739,7 @@ async function elegidoPdfDF(f) {
     abrirActasDF();
     return;
   }
-  if (DF_IMP) { DF_IMP.pdf = f; pintarImportarDF(); }
+  if (DF_IMP) { DF_IMP.pdf = f; DF_IMP.fallo = null; pintarImportarDF(); }
 }
 
 function pintarImportarDF() {
@@ -3540,23 +3754,38 @@ function pintarImportarDF() {
     return;
   }
   const pv = I.previa, a = pv.acta;
+  const v2 = Number(a.version) === 2;
+  const ocupado = !!I.subiendo;
+  const conFotos = (x) => (x.fotos ? ` <span class="meta">· ${plural(x.fotos, 'foto', 'fotos')}</span>` : '');
   const corto = (t, n) => { const x = String(t || ''); return x.length > (n || 110) ? x.slice(0, (n || 110) - 1) + '…' : x; };
   const cuenta = (o) => ({ nuevos: o.nuevos.length, ya: o.enlazados.length, cambian: o.enlazados.filter(x => x.cambios.length).length, dudosos: o.dudosos.length, no: o.no_aparecen.length });
   const tot = pv.obras.reduce((t, o) => { const c = cuenta(o); Object.keys(c).forEach(k => { t[k] = (t[k] || 0) + c[k]; }); return t; }, {});
   const campo = (c) => c.campo === 'estado_df' ? `estado: ${esc(c.antes || '—')} → <strong>${esc(c.despues || '—')}</strong>` : esc(campoTexto(c.campo).toLowerCase()) + ' cambia';
+  const avisosL = pv.avisos || [];
+  const avisos = avisosL.length ? `<details class="aviso naranja df-avisos"${avisosL.length <= 8 ? ' open' : ''}><summary>${plural(avisosL.length, 'aviso', 'avisos')}: revísalos antes de importar</summary><ul class="df-lista">${avisosL.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '';
+  const nSinImagen = sinImagenDF(I).length;
+  const fotosLinea = v2 ? `<p class="meta">Fotos: <strong>${a.fotos || 0}</strong>${a.fotos_sin_punto ? ` (${a.fotos_sin_punto} sin punto: van a «Otras fotos de la visita»)` : ''}.` +
+    (a.fotos ? ' Se suben a Drive al pulsar «Importar».' : '') +
+    (nSinImagen ? ` <strong>${plural(nSinImagen, 'foto no trae', 'fotos no traen')} la imagen</strong>: se importa sin ${nSinImagen === 1 ? 'ella' : 'ellas'}.` : '') + '</p>' : '';
   const obras = pv.obras.map(o => {
     const c = cuenta(o);
+    // v2: mismo código con un texto muy distinto (texto_distinto); v1: texto parecido a otro (PM2 renumeraba)
     const dud = o.dudosos.map(x => `<fieldset class="df-dud"><legend>${esc(x.apartado)}${x.codigo ? ' ' + esc(x.codigo) : ''} del acta: «${esc(corto(x.texto, 160))}»</legend>` +
-      (x.candidatos || []).map(cd => `<label class="chk"><input type="radio" name="dfr-${esc(x.clave)}" value="${esc(cd.id)}"${(x.resuelto || x.sugerido) === cd.id ? ' checked' : ''}> Es el mismo que ${esc(cd.codigo || cd.id)} (${esc(cd.id)}): «${esc(corto(cd.texto))}» · ${cd.parecido} % parecido</label>`).join('') +
-      `<label class="chk"><input type="radio" name="dfr-${esc(x.clave)}" value="nuevo"${x.resuelto === 'nuevo' ? ' checked' : ''}> Es un punto nuevo</label></fieldset>`).join('');
+      (x.candidatos || []).map(cd => `<label class="chk"><input type="radio" name="dfr-${esc(x.clave)}" value="${esc(cd.id)}"${(x.resuelto || x.sugerido) === cd.id ? ' checked' : ''}> ` +
+        (x.motivo === 'texto_distinto' ? `Es el mismo ${esc(cd.codigo || cd.id)} (${esc(cd.id)}) con el texto cambiado. Hasta ahora: «${esc(corto(cd.texto))}» · ${cd.parecido} % parecido`
+          : `Es el mismo que ${esc(cd.codigo || cd.id)} (${esc(cd.id)}): «${esc(corto(cd.texto))}» · ${cd.parecido} % parecido`) + '</label>').join('') +
+      `<label class="chk"><input type="radio" name="dfr-${esc(x.clave)}" value="nuevo"${x.resuelto === 'nuevo' ? ' checked' : ''}> ${x.motivo === 'texto_distinto' ? 'Es un punto nuevo (la DF ha repetido el código)' : 'Es un punto nuevo'}</label></fieldset>`).join('');
+    const ayudaDud = o.dudosos.some(x => x.motivo === 'texto_distinto')
+      ? 'Mismo código que uno que ya hay, pero con un texto muy distinto: elige si es el mismo (se pone al día con el texto nuevo) o uno nuevo.'
+      : 'Parecidos a uno que ya hay: elige si es el mismo (se pone al día con el texto nuevo) o uno nuevo.';
     const cambian = o.enlazados.filter(x => x.cambios.length);
     const lista = (titulo, items) => items.length ? `<details${titulo.abierto ? ' open' : ''}><summary>${titulo.texto}</summary><div><ul class="df-lista">${items.join('')}</ul></div></details>` : '';
     return `<section class="bloque" aria-labelledby="dfi-${esc(o.obra)}"><div class="bloque-cab"><h3 id="dfi-${esc(o.obra)}">${esc(o.obra)}</h3>
         <span class="meta">${plural(c.nuevos, 'nuevo', 'nuevos')} · ${plural(c.ya, 'ya estaba', 'ya estaban')}${c.cambian ? ` (${plural(c.cambian, 'cambia', 'cambian')})` : ''}${c.dudosos ? ` · <strong>${plural(c.dudosos, 'dudoso', 'dudosos')}</strong>` : ''}${c.no ? ` · ${plural(c.no, 'ya no sale', 'ya no salen')}` : ''}</span></div>
-      ${dud ? '<p class="meta">Parecidos a uno que ya hay: elige si es el mismo (se pone al día con el texto nuevo) o uno nuevo.</p>' + dud : ''}
-      ${lista({ texto: 'Cambian · ' + cambian.length, abierto: true }, cambian.map(x => `<li><strong>${esc(x.codigo || x.apartado)}</strong>${x.antes_codigo && x.antes_codigo !== x.codigo ? ` (antes ${esc(x.antes_codigo)})` : ''}: ${x.cambios.map(campo).join('; ')}</li>`))}
+      ${dud ? `<p class="meta">${ayudaDud}</p>` + dud : ''}
+      ${lista({ texto: 'Cambian · ' + cambian.length, abierto: true }, cambian.map(x => `<li><strong>${esc(x.codigo || x.apartado)}</strong>${x.antes_codigo && x.antes_codigo !== x.codigo ? ` (antes ${esc(x.antes_codigo)})` : ''}: ${x.cambios.map(campo).join('; ')}${conFotos(x)}</li>`))}
       ${lista({ texto: 'Ya no salen en esta acta · ' + o.no_aparecen.length }, o.no_aparecen.map(x => `<li><strong>${esc(x.codigo || x.id)}</strong> · ${esc(corto(x.texto))} <span class="meta">(${esc(x.estado_df || 'sin estado')}${x.ejecutado ? ', marcado ejecutado' : ''}; se queda como está)</span></li>`))}
-      ${lista({ texto: 'Nuevos · ' + o.nuevos.length }, o.nuevos.map(x => `<li><strong>${esc(x.codigo || x.apartado)}</strong> · ${esc(corto(x.texto))}</li>`))}
+      ${lista({ texto: 'Nuevos · ' + o.nuevos.length }, o.nuevos.map(x => `<li><strong>${esc(x.codigo || x.apartado)}</strong> · ${esc(corto(x.texto))}${conFotos(x)}</li>`))}
     </section>`;
   }).join('');
   abrirDlg(cab + `<p><strong>${esc(nActa(a.numero))} · ${esc(fechaDMA(a.fecha))}</strong>${a.tipo ? ' · ' + esc(a.tipo) : ''}${a.obras_tratadas.length ? ' · obras tratadas: ' + esc(a.obras_tratadas.join(', ')) : ''}${a.proxima ? ' · próxima: ' + esc(fechaDMA(a.proxima)) : ''}<br>
@@ -3569,20 +3798,81 @@ function pintarImportarDF() {
       <div class="contador"><span class="n">${tot.no || 0}</span><span class="meta">ya no salen</span></div>
     </div>
     ${a.primera ? '<p class="ayuda">Es la primera acta: todo entra como nuevo. Las siguientes se emparejan con lo que ya hay.</p>' : ''}
+    ${avisos}${fotosLinea}
     <form id="f-df-imp" class="form-linea" novalidate>
       ${obras}
-      <div class="campo"><span class="etq">PDF del acta (opcional)</span>
-        <div class="botones" style="justify-content: flex-start">${I.pdf ? `<span class="meta">${esc(I.pdf.name)}</span><button type="button" class="btn-texto" data-accion="df-imp-quitar-pdf">Quitar</button>`
-          : '<button type="button" class="btn-peq" data-accion="df-imp-pdf">Elegir el PDF</button>'}</div>
+      <div class="campo"><span class="etq">Archivo del acta: PDF o Word (opcional)</span>
+        <div class="botones" style="justify-content: flex-start">${I.pdf ? `<span class="meta">${esc(I.pdf.name)}</span>${ocupado ? '' : '<button type="button" class="btn-texto" data-accion="df-imp-quitar-pdf">Quitar</button>'}`
+          : `<button type="button" class="btn-peq" data-accion="df-imp-pdf"${ocupado ? ' disabled' : ''}>Elegir el archivo</button>`}</div>
         <p class="meta">Se guarda en la carpeta de actas de Drive y se enlaza desde la herramienta.</p></div>
+      ${I.subiendo ? `<div class="df-progreso" id="df-imp-prog" role="status"><span>${esc(I.subiendo.texto)}</span><progress max="${I.subiendo.total || 1}" value="${I.subiendo.hechas}"></progress></div>` : ''}
+      ${I.fallo ? `<div class="aviso tardio" role="alert">${esc(I.fallo.texto)}</div>` : ''}
       ${err}
-      <div class="botones"><button type="button" class="btn-sec" data-accion="df-imp-elegir">Elegir otro archivo</button><button type="button" class="btn-sec" data-accion="dlg-cerrar">Cancelar</button><button type="submit" class="btn-negro" id="df-imp-guardar">Importar</button></div>
+      <div class="botones">${I.fallo
+        ? `<button type="button" class="btn-sec" data-accion="dlg-cerrar">Cancelar</button><button type="button" class="btn-sec" data-accion="df-imp-sin">Importar sin ${I.fallo.fotos.length ? (I.fallo.archivo ? 'lo que falta' : I.fallo.fotos.length === 1 ? 'esa foto' : 'esas fotos') : 'el archivo'}</button><button type="submit" class="btn-negro" id="df-imp-guardar">Reintentar</button>`
+        : `<button type="button" class="btn-sec" data-accion="df-imp-elegir"${ocupado ? ' disabled' : ''}>Elegir otro archivo</button><button type="button" class="btn-sec" data-accion="dlg-cerrar"${ocupado ? ' disabled' : ''}>Cancelar</button><button type="submit" class="btn-negro" id="df-imp-guardar"${ocupado ? ' disabled' : ''}>${ocupado ? 'Importando…' : 'Importar'}</button>`}</div>
     </form>`);
 }
+function progresoImportarDF(I, hechas, texto) {
+  I.subiendo.hechas = hechas;
+  I.subiendo.texto = texto;
+  const p = $('df-imp-prog');
+  if (!p) return;
+  p.querySelector('span').textContent = texto;
+  p.querySelector('progress').value = hechas;
+}
+// Una foto del acta a Drive. Si no es JPEG, PNG o WebP (o es muy grande), antes se pasa a JPEG en el navegador
+async function subirFotoActaDF(I, f) {
+  const nombre = `DF Acta ${String(I.acta.numero).padStart(2, '0')} ${f.ref} ${f.obra || ''}${f.zona ? ' ' + f.zona : ''}`;
+  let mime = String(f.mime || '').toLowerCase(), base64 = String(f.base64);
+  if (MIMES_FOTO_DF.indexOf(mime) === -1 || base64.length > 5000000) {
+    try { base64 = await reducirFoto(blobDeBase64(base64, mime || 'application/octet-stream')); mime = 'image/jpeg'; }
+    catch (e) { return { ok: false, motivo: 'foto_ilegible', detalle: f.mime || 'formato desconocido' }; }
+  }
+  return conReintentosDF(() => api('df_subir_foto', { nombre, mime, base64 }), 3);
+}
+async function subirArchivoActaDF(I, file) {
+  let base64;
+  try { base64 = await leerArchivoBase64(file); } catch (e) { return { ok: false, motivo: 'error', detalle: 'No se ha podido leer el archivo.' }; }
+  return conReintentosDF(() => api('df_subir_acta', { numero: I.acta.numero, fecha: I.acta.fecha, base64 }), 2);
+}
+// Antes de importar: las fotos y el archivo del acta a Drive, uno a uno (lo ya subido no se repite). true = todo arriba
+async function subirArchivosImportarDF(I) {
+  const fotos = fotosActaDF(I).filter(f => f.base64 && !I.urls[f.ref]);
+  const archivo = I.pdf && !(I.pdfSubido && I.pdfSubido.de === I.pdf) ? I.pdf : null;
+  const total = fotos.length + (archivo ? 1 : 0);
+  I.fallo = null;
+  if (!total) return true;
+  I.subiendo = { hechas: 0, total, texto: '' };
+  pintarImportarDF();
+  const fallidas = [];
+  let errFoto = '', errArchivo = '';
+  for (let i = 0; i < fotos.length; i++) {
+    if (DF_IMP !== I) return false;
+    progresoImportarDF(I, i, `Subiendo las fotos a Drive: ${i + 1} de ${fotos.length}…`);
+    const r = await subirFotoActaDF(I, fotos[i]);
+    if (r.ok) I.urls[fotos[i].ref] = r.url;
+    else { fallidas.push(fotos[i].ref); errFoto = errFoto || textoErrorDF(r); }
+  }
+  if (archivo && DF_IMP === I) {
+    progresoImportarDF(I, fotos.length, 'Subiendo el archivo del acta a Drive…');
+    const r = await subirArchivoActaDF(I, archivo);
+    if (r.ok) I.pdfSubido = { de: archivo, url: r.url, nombre: r.nombre };
+    else errArchivo = textoErrorDF(r);
+  }
+  if (DF_IMP !== I) return false;
+  I.subiendo = null;
+  if (!fallidas.length && !errArchivo) return true;
+  const partes = [];
+  if (fallidas.length) partes.push(`No se ${fallidas.length === 1 ? 'ha' : 'han'} podido subir ${plural(fallidas.length, 'foto', 'fotos')} (${fallidas.join(', ')}): ${errFoto}`);
+  if (errArchivo) partes.push(`No se ha podido subir el archivo del acta: ${errArchivo}`);
+  I.fallo = { fotos: fallidas, archivo: !!errArchivo, texto: partes.join(' ') + ' Todavía no se ha importado nada.' };
+  return false;
+}
 
-async function aplicarImportarDF() {
+async function aplicarImportarDF(sinLoQueFalta) {
   const I = DF_IMP;
-  if (!I || !I.previa) return;
+  if (!I || !I.previa || I.subiendo) return;
   const resolver = {};
   I.previa.obras.forEach(o => o.dudosos.forEach(x => {
     const r = Array.from($('dlg-caja').querySelectorAll('input[type="radio"]')).find(i => i.name === 'dfr-' + x.clave && i.checked);
@@ -3590,26 +3880,39 @@ async function aplicarImportarDF() {
   }));
   const pendientes = [].concat(...I.previa.obras.map(o => o.dudosos.filter(x => !resolver[x.clave])));
   if (pendientes.length) { I.error = MENSAJES_DF.faltan_resoluciones; pintarImportarDF(); return; }
-  const btn = $('df-imp-guardar');
-  const r = await enviando(btn, 'Importando…', async () => {
-    const datos = { modo: 'aplicar', acta: I.acta, resolver };
-    if (I.pdf) {
-      try { datos.pdf_base64 = await leerArchivoBase64(I.pdf); } catch (e) { return { ok: false, motivo: 'error', detalle: 'No se ha podido leer el PDF.' }; }
-    }
-    return api('df_importar', datos);
-  });
+  I.error = '';
+  // 1) Fotos y archivo del acta a Drive. «Importar sin lo que falta»: lo que no subió se queda fuera
+  if (!sinLoQueFalta) {
+    const ok = await subirArchivosImportarDF(I);
+    if (DF_IMP !== I) return;
+    if (!ok) { pintarImportarDF(); return; }
+  }
+  // 2) El acta, con los enlaces, en una sola acción
+  const datos = { modo: 'aplicar', acta: actaParaEnviarDF(I.acta, I.urls), resolver };
+  if (fotosActaDF(I).some(f => !I.urls[f.ref] && !f.url)) datos.omitir_fotos = true;   // sin imagen o sin subir (avisado)
+  if (I.pdfSubido && I.pdfSubido.de === I.pdf) { datos.pdf_url = I.pdfSubido.url; datos.pdf_nombre = I.pdfSubido.nombre; }
+  I.fallo = null;
+  I.subiendo = { hechas: 0, total: 0, texto: 'Importando el acta…' };
+  pintarImportarDF();
+  const r = await api('df_importar', datos);
+  if (DF_IMP !== I) return;
+  I.subiendo = null;
   if (!r.ok) {
-    if (!DF_IMP) return;
     I.error = textoErrorDF(r);
     if (r.previa) I.previa = r.previa;
     pintarImportarDF();
     return;
   }
   cerrarDlg();
-  await trasDF(`${nActa(I.acta.numero)} importada: ${plural(r.nuevos, 'punto nuevo', 'puntos nuevos')} y ${plural(r.enlazados, 'que ya estaba', 'que ya estaban')} (${plural(r.con_cambios, 'con cambios', 'con cambios')}).` +
-    (r.pdf === true ? ' PDF guardado en Drive.' : r.pdf === false ? ' El PDF NO se ha guardado: súbelo desde «Actas».' : ' Sin PDF: se puede subir desde «Actas».'));
-  // Que no pase desapercibido: el acta está importada, pero sin su PDF
-  if (r.pdf === false) alert('El acta se ha importado, pero el PDF no se ha podido guardar en Drive' + (r.pdf_error ? ' (' + r.pdf_error + ')' : '') + '.\n\nSúbelo desde «Actas» → «Subir el PDF».');
+  const partes = [`${nActa(I.acta.numero)} importada: ${plural(r.nuevos, 'punto nuevo', 'puntos nuevos')} y ${plural(r.enlazados, 'que ya estaba', 'que ya estaban')} (${plural(r.con_cambios, 'con cambios', 'con cambios')}).`];
+  if (r.fotos !== undefined && r.fotos !== null) {
+    partes.push(`${plural(r.fotos, 'foto', 'fotos')}${r.fotos_sin_punto ? ` (${r.fotos_sin_punto} en «Otras fotos de la visita»)` : ''}` +
+      (r.fotos_omitidas && r.fotos_omitidas.length ? `; sin subir: ${r.fotos_omitidas.join(', ')}.` : '.'));
+  }
+  partes.push(r.pdf === true ? 'Archivo del acta guardado en Drive.' : r.pdf === false ? 'El archivo del acta NO se ha guardado: súbelo desde «Actas».' : 'Sin el archivo del acta: se puede subir desde «Actas».');
+  await trasDF(partes.join(' '));
+  // Que no pase desapercibido: el acta está importada, pero sin su archivo
+  if (r.pdf === false) alert('El acta se ha importado, pero su archivo no se ha podido guardar en Drive' + (r.pdf_error ? ' (' + r.pdf_error + ')' : '') + '.\n\nSúbelo desde «Actas» → «Subir el PDF o Word».');
 }
 
 // ── BD Decisiones DF (fuente de NotebookLM) ──
@@ -3627,14 +3930,28 @@ async function publicarDecisionesDF(btn) {
 function abrirActasDF() {
   const actas = dfActas();
   const fila = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '');
-  abrirDlg(cabDlg('Dirección facultativa', 'Actas importadas') + (actas.length ? actas.map((a, i) => `<details class="df-acta"${i === 0 ? ' open' : ''}>
+  abrirDlg(cabDlg('Dirección facultativa', 'Actas importadas') + (actas.length ? actas.map((a, i) => {
+    const fotos = dfFotosTodas().filter(f => f.id_acta === a.id);
+    const otras = fotos.filter(f => !puntosDeFotoDF(f).length);
+    return `<details class="df-acta"${i === 0 ? ' open' : ''}>
       <summary>${esc(nActa(a.numero))} · ${esc(fechaDMA(a.fecha))}${a.tipo ? ' · ' + esc(a.tipo) : ''}</summary>
       <div><dl class="df-datos">${fila('Código', esc(a.codigo))}${fila('Obras tratadas', esc(a.obras_tratadas))}${fila('Obras en el acta', esc(a.obras))}${fila('Constructor', esc(a.constructor))}
         ${fila('Próxima', a.proxima ? esc(fechaDMA(a.proxima)) : '')}${fila('Asistentes', esc(a.asistentes).replace(/\n/g, '<br>'))}${fila('Firma', esc(a.firma))}${fila('Archivo', esc(a.archivo))}
+        ${fila('Fotos', fotos.length ? esc(plural(fotos.length, 'foto', 'fotos') + (otras.length ? ` (${otras.length} sin punto)` : '')) : '')}
         ${fila('Importada', esc(fechaHoraCorta(a.creado)) + (a.creado_por ? ' · ' + esc(a.creado_por) : ''))}</dl>
-        <div class="botones" style="justify-content: flex-start; margin-top: 10px">${a.pdf ? `<a class="btn-peq" href="${esc(urlArchivo(a.pdf))}" target="_blank" rel="noopener">Ver el PDF</a>` : '<span class="meta">Sin PDF.</span>'}
-          ${puede('editar_df') ? `<button type="button" class="btn-peq" data-accion="df-pdf" data-id="${esc(a.id)}">${a.pdf ? 'Cambiar el PDF' : 'Subir el PDF'}</button>` : ''}</div></div>
-    </details>`).join('') : '<p class="meta">Aún no hay actas.</p>'));
+        <div class="botones" style="justify-content: flex-start; margin-top: 10px">${a.pdf ? `<a class="btn-peq" href="${esc(urlArchivo(a.pdf))}" target="_blank" rel="noopener">Ver el acta</a>` : '<span class="meta">Sin el archivo del acta.</span>'}
+          ${puede('editar_df') ? `<button type="button" class="btn-peq" data-accion="df-pdf" data-id="${esc(a.id)}">${a.pdf ? 'Cambiar el archivo' : 'Subir el PDF o Word'}</button>` : ''}</div>
+        ${otras.length ? otrasFotosDF(otras) : ''}</div>
+    </details>`;
+  }).join('') : '<p class="meta">Aún no hay actas.</p>'));
+}
+// Fotos del acta que no van en ningún punto, separadas por obra (en el orden del acta)
+function otrasFotosDF(otras) {
+  const obras = [];
+  otras.forEach(f => { if (obras.indexOf(f.obra) === -1) obras.push(f.obra); });
+  return `<section class="df-otras"><h4>Otras fotos de la visita · ${otras.length}</h4>` +
+    obras.map(o => `<p class="df-otras-obra"><strong>${esc(o)}</strong> · ${esc(nombreObra(o))}</p><ul class="df-fotos">${otras.filter(f => f.obra === o).map(f => fotoRejillaDF(f, false, false)).join('')}</ul>`).join('') +
+    '</section>';
 }
 
 // ─── AVANCES DE OBRA ────────────────────────────────────────────────
@@ -5083,8 +5400,8 @@ const ETIQUETA_ACCION = { crear_trabajo: 'Añadir trabajo', editar_trabajo: 'Edi
   convocar_reunion: 'Convocar reunión', guardar_reunion: 'Editar reunión', guardar_punto: 'Punto de reunión', actualizar_acuerdo: 'Acuerdo',
   anular_reunion: 'Anular reunión', cerrar_reunion: 'Cerrar reunión', subir_acta: 'Subir acta firmada', enviar_acta: 'Enviar acta',
   guardar_fecha: 'Guardar fecha', aplicar_bloqueos: 'Aplicar bloqueos', sin_planos: 'No necesita planos', deshacer: 'Deshacer',
-  df_importar: 'Importar acta de la DF', df_subir_pdf: 'PDF del acta de la DF', df_editar: 'Responsable y plazo (DF)', df_marcar: 'Ejecutado (DF)',
-  df_comentar: 'Comentario (DF)', df_borrar_comentario: 'Quitar comentario (DF)', df_descartar: 'Descartar (DF)' };
+  df_importar: 'Importar acta de la DF', df_subir_pdf: 'Archivo del acta de la DF', df_editar: 'Responsable y plazo (DF)', df_marcar: 'Ejecutado (DF)',
+  df_comentar: 'Comentario (DF)', df_borrar_comentario: 'Quitar comentario (DF)', df_descartar: 'Descartar (DF)', df_fotos: 'Fotos (DF)' };
 const CAMPO_TEXTO = { estado: 'Estado', descripcion: 'Descripción', detalle: 'Detalle', capitulo: 'Capítulo', zona: 'Zona', oficio: 'Oficio', id_proveedor: 'Proveedor',
   fecha_inicio: 'Inicio previsto', fecha_fin: 'Fin previsto', inicio_plan: 'Inicio planificado', fin_plan: 'Fin planificado', inicio_real: 'Empezó', fin_real: 'Terminó', borrado: 'Borrado', fotos: 'Fotos',
   carpeta_synology: 'Carpeta de Synology', vinculo_project: 'Sigue a la tarea', inicio_vinculo: 'Inicio de esa tarea', antelacion_dias: 'Antelación (días)',
@@ -6043,7 +6360,11 @@ const ACCIONES = {
   'df-l-descartar': (el) => descartarLineaDF(el),
   'df-descartar': (el) => descartarDF(true, el),
   'df-recuperar': (el) => descartarDF(false, el),
-  'df-quitar-com': (el) => quitarComentarioDF(el)
+  'df-quitar-com': (el) => quitarComentarioDF(el),
+  'df-foto-mover': (el) => moverFotoDF(el.dataset.id, Number(el.dataset.paso), Number(el.dataset.paso) < 0 ? 'ant' : 'sig'),
+  'df-foto-anadir': (el) => { if (!DF_PUNTO) return; fotoDestino = 'df'; $(el.dataset.origen === 'camara' ? 'input-camara' : 'input-galeria').click(); },
+  'df-foto-quitar': (el) => quitarFotoDF(el),
+  'df-imp-sin': () => aplicarImportarDF(true)
 };
 
 document.addEventListener('click', (e) => {
