@@ -2985,9 +2985,10 @@ function pendReunion(r) {
 
 // ─── DIRECCIÓN FACULTATIVA (actas de obra de PM2) ───────────────────
 // Por obra, cuatro columnas: avance, seguimiento (pendiente / listo), decisiones y tareas
-// (pendiente / listo). Lo más nuevo arriba. Oficina técnica importa las actas, marca lo
-// ejecutado y pone responsable y plazo; jefe de obra, encargado y estudio comentan; lectura ve.
-// Listo = lo marcó oficina técnica como ejecutado o el acta de PM2 lo da por Ejecutado / Hecho.
+// (pendiente / listo). Lo más nuevo arriba. Oficina técnica importa las actas, descarta y añade o quita
+// fotos; oficina técnica y jefe de obra ponen responsable, plazo y urgente y marcan lo ejecutado;
+// jefe de obra, encargado y estudio comentan; lectura ve.
+// Listo = marcado como ejecutado, dado por Ejecutado / Hecho en el acta de PM2, o descartado.
 const FILTRO_DF = { obra: '', resp: '', q: '' };
 const DF_VISTA = { seg: 'pendiente', tar: 'pendiente' };
 const DF_SIN_RESP = '__sin';
@@ -3017,7 +3018,7 @@ const dfListo = (p) => verdadero(p.ejecutado) || dfFinal(p.estado_df) || dfDesca
 const dfMarcable = (p) => p.apartado === 'Seguimiento' || p.apartado === 'Tarea';
 const nActa = (n) => (n === '' || n === null || n === undefined ? '' : 'Acta ' + String(n).padStart(2, '0'));
 // Se despliega el pendiente de seguimiento o tarea (para rellenarlo en la tarjeta) y cualquier punto con fotos (para verlas)
-const dfRellenable = (p) => dfMarcable(p) && !dfListo(p) && (puede('editar_df') || puede('comentar_df'));
+const dfRellenable = (p) => dfMarcable(p) && !dfListo(p) && (puede('marcar_df') || puede('comentar_df'));
 const dfDesplegable = (p) => dfRellenable(p) || dfFotosDe(p.id).length > 0;
 const numCodigo = (c) => Number((/\d+/.exec(String(c || '')) || [0])[0]);
 // Dentro de la misma fecha (o acta), el código más alto arriba: SE-01 abajo del todo
@@ -3224,7 +3225,7 @@ function pintarDF() {
   const lista = dfPuntos().filter(dfEnFiltro);
   const conFiltro = FILTRO_DF.resp || FILTRO_DF.q ? ' con ese filtro' : '';
   if (DF_ABIERTA && !lista.some(p => p.id === DF_ABIERTA && dfDesplegable(p))) DF_ABIERTA = null;
-  const sugerencias = editar ? `<datalist id="df-resps-l">${sugerenciasResponsableDF().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : '';
+  const sugerencias = puede('marcar_df') ? `<datalist id="df-resps-l">${sugerenciasResponsableDF().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : '';
   $('df-cont').innerHTML = ok + sugerencias + (FILTRO_DF.obra ? [FILTRO_DF.obra] : obras).map(o => bloqueDF(o, lista.filter(p => p.obra === o), conFiltro)).join('');
   if (DF_FOCO && DF_ABIERTA) {
     DF_FOCO = false;
@@ -3339,9 +3340,10 @@ function tarjetaDF(p) {
   </article>`;
 }
 
-// Lo que se rellena en la propia tarjeta: responsable, plazo, urgente y ejecutado (oficina técnica) y un comentario
+// Lo que se rellena en la propia tarjeta: responsable, plazo, urgente y ejecutado (oficina técnica y jefe de obra),
+// descartar (solo oficina técnica) y un comentario
 function lineaDF(p) {
-  const editar = puede('editar_df'), comentar = puede('comentar_df');
+  const editar = puede('marcar_df'), descartar = puede('editar_df'), comentar = puede('comentar_df');
   const id = esc(p.id);
   return `<form class="df-linea" data-form="df-linea" data-id="${id}" novalidate>
     ${editar ? `<div class="dos-campos">
@@ -3353,7 +3355,7 @@ function lineaDF(p) {
     <div class="error" role="alert"></div>
     <div class="df-l-botones">
       ${editar ? `<span class="df-l-ejec"><label class="oculto-visual" for="dfl-fecha-${id}">Ejecutado el</label><input class="ctrl" type="date" id="dfl-fecha-${id}" data-k="fecha" max="${D.hoy}" value="${D.hoy}"><button type="button" class="btn-peq" data-accion="df-l-ejecutado" data-id="${id}">Marcar ejecutado</button></span>
-      <button type="button" class="btn-peq rojo" data-accion="df-l-descartar" data-id="${id}" title="No se va a ejecutar">Descartar</button>` : ''}
+      ${descartar ? `<button type="button" class="btn-peq rojo" data-accion="df-l-descartar" data-id="${id}" title="No se va a ejecutar">Descartar</button>` : ''}` : ''}
       <button type="submit" class="btn-peq negro">Guardar</button>
     </div>
   </form>`;
@@ -3363,7 +3365,7 @@ function lineaDF(p) {
 function datosLineaDF(form, p) {
   const v = (k) => { const el = form.querySelector(`[data-k="${k}"]`); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : null; };
   const cambios = {};
-  if (puede('editar_df')) {
+  if (puede('marcar_df')) {
     if (v('responsable') !== String(p.responsable || '').trim()) cambios.responsable = v('responsable');
     if (v('plazo') !== soloFecha(p.plazo)) cambios.plazo = v('plazo');
     if (v('urgente') !== verdadero(p.urgente)) cambios.urgente = v('urgente');
@@ -3381,7 +3383,7 @@ async function guardarLineaDF(form) {
   const err = form.querySelector('.error');
   err.textContent = '';
   const d = datosLineaDF(form, p);
-  if (!Object.keys(d.cambios).length && !d.texto) { err.textContent = puede('editar_df') ? MENSAJES_DF.sin_cambios : MENSAJES_DF.falta_texto; return; }
+  if (!Object.keys(d.cambios).length && !d.texto) { err.textContent = puede('marcar_df') ? MENSAJES_DF.sin_cambios : MENSAJES_DF.falta_texto; return; }
   const r = await enviando(form.querySelector('[type="submit"]'), 'Guardando…', () => guardarCambiosLineaDF(p, d));
   if (!r.ok) { err.textContent = textoErrorDF(r); return; }
   await trasDF();
@@ -3451,7 +3453,8 @@ function sugerenciasResponsableDF() {
 }
 
 function htmlPuntoDF(p) {
-  const editar = puede('editar_df'), comentar = puede('comentar_df');
+  // editar: oficina técnica (fotos, descartar, quitar comentarios de otros); marcar: también el jefe de obra
+  const editar = puede('editar_df'), marcar = puede('marcar_df'), comentar = puede('comentar_df');
   const fila = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '');
   const ult = dfActaPorNumero(p.ultima_acta);
   const datos = '<dl class="df-datos">' +
@@ -3476,7 +3479,7 @@ function htmlPuntoDF(p) {
     if (conf && !dfDescartado(p)) lineas.push(`<span class="marca${conf.clase ? ' ' + conf.clase : ''}">${esc(conf.texto)}</span>`);
     if (dfArrastrado(p)) lineas.push(`<span class="marca roja">${esc(dfArrastrado(p))}</span>`);
     let form = '';
-    if (editar) {
+    if (marcar) {
       const sug = sugerenciasResponsableDF();
       form = `<form id="f-df" class="form-linea" novalidate>
         <div class="dos-campos">
@@ -3488,16 +3491,16 @@ function htmlPuntoDF(p) {
         <div class="error" id="df-f-error" role="alert"></div>
         <div class="botones"><button type="submit" class="btn-negro" id="df-f-guardar">Guardar</button></div>
       </form>` + (dfDescartado(p)
-        ? `<div class="error" id="df-d-error" role="alert"></div><div class="botones"><button type="button" class="btn-sec" data-accion="df-recuperar" data-id="${esc(p.id)}">Recuperar (vuelve a pendiente)</button></div>`
+        ? (editar ? `<div class="error" id="df-d-error" role="alert"></div><div class="botones"><button type="button" class="btn-sec" data-accion="df-recuperar" data-id="${esc(p.id)}">Recuperar (vuelve a pendiente)</button></div>` : '')
         : verdadero(p.ejecutado)
         ? `<div class="botones"><button type="button" class="btn-sec" data-accion="df-reabrir" data-id="${esc(p.id)}">Quitar «ejecutado»</button></div>`
         : `<form id="f-df-ejec" class="form-linea" novalidate>
             <div class="campo"><label class="etq" for="df-e-fecha">Ejecutado el</label><input class="ctrl" type="date" id="df-e-fecha" max="${D.hoy}" value="${D.hoy}"></div>
             <div class="error" id="df-e-error" role="alert"></div>
             <div class="botones"><button type="submit" class="btn-negro" id="df-e-guardar">Marcar ejecutado</button></div>
-          </form>
+          </form>` + (editar ? `
           <div class="error" id="df-d-error" role="alert"></div>
-          <div class="botones" style="justify-content: flex-start"><button type="button" class="btn-sec rojo" data-accion="df-descartar" data-id="${esc(p.id)}" title="No se va a ejecutar">Descartar (no se va a ejecutar)</button></div>`);
+          <div class="botones" style="justify-content: flex-start"><button type="button" class="btn-sec rojo" data-accion="df-descartar" data-id="${esc(p.id)}" title="No se va a ejecutar">Descartar (no se va a ejecutar)</button></div>` : ''));
     } else {
       form = '<dl class="df-datos">' + fila('Responsable', esc(p.responsable) || '—') + fila('Plazo máximo', p.plazo ? esc(fechaDMA(p.plazo)) : '—') + '</dl>';
     }
