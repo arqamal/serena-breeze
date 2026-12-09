@@ -433,6 +433,15 @@
   details.df-avisos > summary { cursor: pointer; font-weight: 500; }
   details.df-avisos .df-lista { margin-top: 8px; }
   .df-progreso { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  /* Cómo funciona: flujo de trabajo al pie de la pestaña (09/12/2026) */
+  .df-flujo { margin: 8px 20px 36px; padding-top: 20px; border-top: 1px solid var(--border); max-width: 920px; }
+  .df-flujo h3 { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; font-weight: 500; color: var(--text); margin-bottom: 12px; }
+  .df-flujo ol { padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.5; color: var(--slate); }
+  .df-flujo li strong { color: var(--text); font-weight: 500; }
+  .df-flujo-claude { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .df-frase { flex: 1 1 200px; min-width: 0; min-height: 40px; display: flex; align-items: center; padding: 8px 12px; border: 1px solid var(--border); background: var(--off-white); color: var(--black); font-family: inherit; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+  .df-frase:focus { outline: 2px solid var(--black); outline-offset: -1px; }
+  .df-flujo-claude .btn-sec { min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; text-decoration: none; }
   .df-progreso progress { width: 100%; height: 8px; accent-color: var(--black); }
   /* Historial y deshacer */
   #hi-intro { margin: 0 20px 12px; }
@@ -963,6 +972,7 @@
     </div>
     <div class="df-ultima" id="df-ultima"></div>
     <div id="df-cont"></div>
+    <section class="df-flujo oculto" id="df-flujo" aria-labelledby="df-flujo-t"></section>
   </section>
   <input type="file" id="input-df" accept=".json,application/json" class="oculto">
   <input type="file" id="input-df-pdf" accept=".pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="oculto">
@@ -2996,6 +3006,9 @@ let DF_PUNTO = null;      // punto abierto en la ventana
 let DF_IMP = null;        // importación en curso: { acta, previa, pdf, error }
 let DF_PDF_ACTA = null;   // acta a la que se sube el PDF desde «Actas»
 let DF_OK_URL = '';       // enlace que acompaña al aviso de «BD Decisiones DF actualizada»
+// Importación de actas con Claude (claude/PROMPT-importar-acta-DF.md): proyecto donde está el prompt y frase para pedirlo
+const URL_PROYECTO_CLAUDE = 'https://claude.ai/project/019d9ab2-ab67-7648-85a7-f4363b88efcc';
+const FRASE_IMPORTAR_DF = 'Importa esta acta siguiendo claude/PROMPT-importar-acta-DF.md';
 let DF_ABIERTA = null;    // tarjeta pendiente desplegada para rellenar sin abrir la ficha
 let DF_FOCO = false;      // al desplegarla, el foco a su primer campo
 let NUM_HIST_DF = 0;
@@ -3202,6 +3215,7 @@ function pintarDF() {
     resps.map(r => `<option${r === FILTRO_DF.resp ? ' selected' : ''}>${esc(r)}</option>`).join('');
   const editar = puede('editar_df');
   const actas = dfActas();
+  pintarFlujoDF();
   $('df-importar').classList.toggle('oculto', !editar || !!D.df_falta);
   $('df-actas').classList.toggle('oculto', !actas.length);
   $('df-publicar').classList.toggle('oculto', !editar || !!D.df_falta || !dfPuntos().some(p => p.apartado === 'Decisión'));
@@ -3234,6 +3248,44 @@ function pintarDF() {
   }
   enviarAltura();
 }
+
+// Cómo funciona: el flujo de trabajo de la pestaña. El enlace al proyecto de Claude y la frase, solo para quien importa
+function pintarFlujoDF() {
+  const caja = $('df-flujo');
+  caja.classList.toggle('oculto', !!D.df_falta);
+  if (D.df_falta) return;
+  const ot = puede('editar_df');
+  const claude = ot ? `<div class="df-flujo-claude">
+      <a class="btn-sec" href="${esc(URL_PROYECTO_CLAUDE)}" target="_blank" rel="noopener">Abrir el proyecto en Claude</a>
+      <code class="df-frase" id="df-frase" tabindex="0" aria-label="Frase para Claude">${esc(FRASE_IMPORTAR_DF)}</code>
+      <button type="button" class="btn-sec" data-accion="df-copiar-frase">Copiar</button>
+    </div>` : '';
+  caja.innerHTML = `<h3 id="df-flujo-t">Cómo funciona</h3><ol>
+    <li><strong>Llega el acta.</strong> PM2 envía el acta en Word después de cada visita o reunión.</li>
+    <li><strong>Claude la prepara.</strong> Oficina técnica abre una conversación nueva en el proyecto «Automatización de procesos» de Claude, adjunta el Word y ${ot ? 'escribe esta frase' : 'pide que la importe'}. Claude devuelve el archivo acta-NN.json, con las fotos dentro, y explica los avisos.${claude}</li>
+    <li><strong>Se importa.</strong> «Importar acta» → elegir el .json → revisar la vista previa y los avisos → elegir el Word en «Archivo del acta» → «Importar». Las actas van en orden: no se puede importar una anterior a la última. Si algo sale mal, se deshace desde Historial.</li>
+    <li><strong>Qué cambia.</strong> Cada punto se reconoce por obra, apartado y código, y se queda el texto del acta más nueva. Lo que PM2 da por ejecutado pasa a «Listo». Las fotos van con su punto; las que no cita ninguno están en «Actas», como «Otras fotos de la visita».</li>
+    <li><strong>Seguimiento y tareas.</strong> Oficina técnica y jefe de obra ponen responsable, plazo y urgente, y marcan lo ejecutado con su fecha: desplegando la tarjeta o en su ficha (pulsando el código). Solo oficina técnica descarta lo que no se va a hacer. Jefe de obra, encargado y estudio pueden comentar.</li>
+    <li><strong>La DF lo confirma.</strong> En el acta siguiente, lo ejecutado sale «Confirmado por la DF»; si PM2 no lo da por ejecutado, se avisa en rojo. Lo pendiente que viene de un acta anterior también se marca en rojo.</li>
+    <li><strong>NotebookLM.</strong> Después de importar, oficina técnica pulsa «Actualizar BD Decisiones DF»: reescribe el documento de Drive que usa NotebookLM, que lo sincroniza solo, sin avisar.</li>
+  </ol>`;
+}
+
+async function copiarFraseDF(el) {
+  const campo = $('df-frase');
+  let ok = false;
+  try { await navigator.clipboard.writeText(FRASE_IMPORTAR_DF); ok = true; } catch (e) { /* sin permiso (p. ej. dentro del panel): se copia seleccionando */ }
+  if (!ok && campo) { seleccionarFraseDF(campo); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } }
+  el.textContent = ok ? 'Copiada' : 'Cópiala a mano';
+  if (!ok && campo) seleccionarFraseDF(campo);
+  setTimeout(() => { if (el.isConnected) el.textContent = 'Copiar'; }, 2500);
+}
+function seleccionarFraseDF(campo) {
+  campo.focus();
+  const sel = window.getSelection && window.getSelection();
+  if (sel) sel.selectAllChildren(campo);
+}
+document.addEventListener('focusin', (e) => { if (e.target.id === 'df-frase') seleccionarFraseDF(e.target); });
 
 function bloqueDF(obra, ps, conFiltro) {
   const de = (ap) => ps.filter(p => p.apartado === ap);
@@ -6357,6 +6409,7 @@ const ACCIONES = {
   'df-imp-quitar-pdf': () => { if (DF_IMP) { DF_IMP.pdf = null; pintarImportarDF(); } },
   'df-actas': () => abrirActasDF(),
   'df-publicar': (el) => publicarDecisionesDF(el),
+  'df-copiar-frase': (el) => copiarFraseDF(el),
   'df-pdf': (el) => { DF_PDF_ACTA = el.dataset.id; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
   'df-reabrir': (el) => marcarDF(false, el),
   'df-l-ejecutado': (el) => ejecutadoLineaDF(el),
