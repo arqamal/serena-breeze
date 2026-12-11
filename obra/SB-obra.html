@@ -433,6 +433,30 @@
   details.df-avisos > summary { cursor: pointer; font-weight: 500; }
   details.df-avisos .df-lista { margin-top: 8px; }
   .df-progreso { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  /* Enviar estado al estudio (11/12/2026) */
+  .df-est-grupo { gap: 0; }
+  .df-est-grupo .chk { min-height: 40px; align-items: flex-start; padding-top: 10px; }
+  .df-est-grupo .chk input { margin-top: 0; flex-shrink: 0; }
+  .df-est-grupo .meta { display: block; }
+  .df-est-obras { display: flex; flex-wrap: wrap; gap: 0 20px; }
+  .df-est-resumen { overflow-x: auto; margin: 4px 0 8px; }
+  .df-est-tabla thead th { vertical-align: bottom; }
+  .df-est-tabla thead th + th { text-align: right; }
+  .df-est-tabla td { text-align: right; font-variant-numeric: tabular-nums; }
+  .df-est-tabla tbody th { text-align: left; font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--text); font-weight: 500; border-bottom: 1px solid var(--border); padding: 8px; }
+  .df-est-tabla tr:last-child th { border-bottom: none; }
+  .df-est-tabla tr.total th, .df-est-tabla tr.total td { font-weight: 500; }
+  .df-est-tabla .corto { display: none; }
+  .dlg .botones a.df-est-bajar { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; text-decoration: none; }
+  .dlg .botones a.df-est-bajar[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+  details.df-est-df { margin-top: 10px; }
+  details.df-est-df > summary { cursor: pointer; }
+  @media (max-width: 520px) {
+    .df-est-tabla .largo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .df-est-tabla .corto { display: inline; }
+    .df-est-tabla thead th { letter-spacing: 1px; padding: 6px 4px; }
+    .df-est-tabla td, .df-est-tabla tbody th { padding: 8px 4px; }
+  }
   /* Cómo funciona: flujo de trabajo al pie de la pestaña (09/12/2026) */
   .df-flujo { margin: 8px 20px 36px; padding-top: 20px; border-top: 1px solid var(--border); max-width: 920px; }
   .df-flujo h3 { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; font-weight: 500; color: var(--text); margin-bottom: 12px; }
@@ -966,6 +990,7 @@
       <label class="oculto-visual" for="df-buscar">Buscar</label>
       <input class="ctrl" id="df-buscar" type="search" placeholder="Buscar código o texto…">
       <div class="hueco"></div>
+      <button type="button" class="btn-sec oculto" id="df-estudio" data-accion="df-estudio">Enviar estado al estudio</button>
       <button type="button" class="btn-sec oculto" id="df-publicar" data-accion="df-publicar">Actualizar BD Decisiones DF</button>
       <button type="button" class="btn-sec oculto" id="df-actas" data-accion="df-actas">Actas</button>
       <button type="button" class="btn-negro oculto" id="df-importar" data-accion="df-importar">Importar acta</button>
@@ -3006,6 +3031,7 @@ let DF_PUNTO = null;      // punto abierto en la ventana
 let DF_IMP = null;        // importación en curso: { acta, previa, pdf, error }
 let DF_PDF_ACTA = null;   // acta a la que se sube el PDF desde «Actas»
 let DF_OK_URL = '';       // enlace que acompaña al aviso de «BD Decisiones DF actualizada»
+let DF_EST = null;        // ventana «Enviar estado al estudio»: { para:Set(id contacto), obras:Set, error, url (del CSV para descargar) }
 // Importación de actas con Claude (claude/PROMPT-importar-acta-DF.md): proyecto donde está el prompt y frase para pedirlo
 const URL_PROYECTO_CLAUDE = 'https://claude.ai/project/019d9ab2-ab67-7648-85a7-f4363b88efcc';
 const FRASE_IMPORTAR_DF = 'Importa esta acta siguiendo claude/PROMPT-importar-acta-DF.md';
@@ -3143,6 +3169,12 @@ const MENSAJES_DF = {
   fotos_invalidas: 'Alguna foto no tiene un enlace de Drive válido.',
   foto_ilegible: 'El navegador no puede leer la imagen ({d}).',
   falta_carpeta_df: 'Falta la carpeta «Decisiones DF» en _config: hay que ejecutar crearCarpetasDrive() en Apps Script.',
+  sin_destinatarios: 'Elige al menos un destinatario.',
+  destinatario_invalido: 'Algún destinatario ya no es un contacto del estudio activo y con email: cierra, recarga la página y vuelve a intentarlo.',
+  obras_invalidas: 'Alguna obra ya no tiene seguimiento ni tareas ({d}): cierra, recarga la página y vuelve a intentarlo.',
+  csv_invalido: 'El archivo no se ha podido preparar bien: recarga la página y vuelve a intentarlo.',
+  falta_actualizar_envio: 'Falta actualizar la aplicación web de envío (EnviarActasObra.gs, en la cuenta de arquitectura) para que admita el CSV.',
+  envio_fallido: 'No se ha podido enviar el correo desde arquitectura',
   error_drive: 'Drive no ha respondido bien'
 };
 function textoErrorDF(r) {
@@ -3152,7 +3184,7 @@ function textoErrorDF(r) {
   const m = MENSAJES_DF[r.motivo];
   if (!m) return textoError(r);
   if (m.indexOf('{d}') !== -1) return m.replace('{d}', r.detalle || '');
-  return m + (/[.:]$/.test(m) ? '' : (r.detalle && r.motivo === 'acta_invalida' ? ': ' + r.detalle + '.' : '.'));
+  return m + (/[.:]$/.test(m) ? '' : (r.detalle && (r.motivo === 'acta_invalida' || r.motivo === 'envio_fallido') ? ': ' + r.detalle + '.' : '.'));
 }
 
 function prepararDF() {
@@ -3219,6 +3251,7 @@ function pintarDF() {
   $('df-importar').classList.toggle('oculto', !editar || !!D.df_falta);
   $('df-actas').classList.toggle('oculto', !actas.length);
   $('df-publicar').classList.toggle('oculto', !editar || !!D.df_falta || !dfPuntos().some(p => p.apartado === 'Decisión'));
+  $('df-estudio').classList.toggle('oculto', !editar || !!D.df_falta || !dfPuntos().some(dfMarcable));
   $('df-actas').textContent = 'Actas · ' + actas.length;
   const ult = actas[0];
   $('df-ultima').innerHTML = D.df_falta
@@ -3267,6 +3300,7 @@ function pintarFlujoDF() {
     <li><strong>Qué cambia.</strong> Cada punto se reconoce por obra, apartado y código, y se queda el texto del acta más nueva. Lo que PM2 da por ejecutado pasa a «Listo». Las fotos van con su punto; las que no cita ninguno están en «Actas», como «Otras fotos de la visita».</li>
     <li><strong>Seguimiento y tareas.</strong> Oficina técnica y jefe de obra ponen responsable, plazo y urgente, y marcan lo ejecutado con su fecha: desplegando la tarjeta o en su ficha (pulsando el código). Solo oficina técnica descarta lo que no se va a hacer. Jefe de obra, encargado y estudio pueden comentar.</li>
     <li><strong>La DF lo confirma.</strong> En el acta siguiente, lo ejecutado sale «Confirmado por la DF»; si PM2 no lo da por ejecutado, se avisa en rojo. Lo pendiente que viene de un acta anterior también se marca en rojo.</li>
+    <li><strong>Estado para el estudio.</strong> Cuando hace falta, oficina técnica pulsa «Enviar estado al estudio»: le llega por email, desde arquitectura@, un archivo CSV con cada punto de seguimiento y cada tarea de las obras elegidas y su estado en la herramienta: sin ejecutar, en ejecución (con responsable o plazo), ejecutado (marcado aquí) o descartado.</li>
     <li><strong>NotebookLM.</strong> Después de importar, oficina técnica pulsa «Actualizar BD Decisiones DF»: reescribe el documento de Drive que usa NotebookLM, que lo sincroniza solo, sin avisar.</li>
   </ol>`;
 }
@@ -3978,6 +4012,134 @@ async function publicarDecisionesDF(btn) {
   if (!r.ok) { alert(r.motivo === 'falta_carpeta' ? MENSAJES_DF.falta_carpeta_df : textoErrorDF(r)); return; }
   OK = `BD Decisiones DF actualizada en Drive: ${plural(r.n, 'decisión', 'decisiones')}. En NotebookLM, sincroniza la fuente.`;
   DF_OK_URL = r.url || '';
+  pintarDF();
+}
+
+// ── Estado de seguimiento y tareas para el estudio (11/12/2026) ──
+// Oficina técnica lo manda por email desde arquitectura@ (como el acta de reunión): un CSV con todas las obras
+// elegidas, una fila por punto de seguimiento o tarea, para que el estudio se lo pase a su IA. El CSV se hace
+// aquí (lo mismo que se descarga es lo que se envía); el Worker (df_enviar_estado) solo manda a contactos del estudio.
+// Los estados son los NUESTROS, no los de la DF (igual que en el Worker, estadoEstudioDF_):
+//   Descartado: descartado aquí · Ejecutado: marcado como ejecutado aquí (lo que la DF da por cerrado no cuenta)
+//   En ejecución: con responsable o plazo (basta uno; el responsable que trae el acta cuenta) · Sin ejecutar: el resto
+const ESTADOS_ESTUDIO = ['Sin ejecutar', 'En ejecución', 'Ejecutado', 'Descartado'];
+const CORTO_ESTADO_ESTUDIO = { 'Sin ejecutar': 'Sin ej.', 'En ejecución': 'En ej.', Ejecutado: 'Ejec.', Descartado: 'Desc.' };
+const estadoEstudioDF = (p) => (dfDescartado(p) ? 'Descartado' : verdadero(p.ejecutado) ? 'Ejecutado'
+  : String(p.responsable || '').trim() || esIso(soloFecha(p.plazo)) ? 'En ejecución' : 'Sin ejecutar');
+// Cerrados por la DF en su acta que aquí no están marcados como ejecutados (ni descartados): van con nuestro estado
+const cerradoSoloDF = (p) => dfFinal(p.estado_df) && !verdadero(p.ejecutado) && !dfDescartado(p);
+const RE_EMAIL_DF = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
+const contactosEstudioDF = () => ((D && D.contactos) || []).filter(c => c.tipo === 'Estudio' && verdadero(c.activo) && RE_EMAIL_DF.test(String(c.email || '').trim()));
+const obrasEstudioDF = () => dfObras().filter(o => dfPuntos().some(p => p.obra === o && dfMarcable(p)));
+const APARTADOS_ESTUDIO = ['Seguimiento', 'Tarea'];
+const puntosEstudioDF = (obras) => dfPuntos().filter(p => dfMarcable(p) && obras.indexOf(p.obra) !== -1)
+  .sort((a, b) => obras.indexOf(a.obra) - obras.indexOf(b.obra) || APARTADOS_ESTUDIO.indexOf(a.apartado) - APARTADOS_ESTUDIO.indexOf(b.apartado) ||
+    numCodigo(a.codigo) - numCodigo(b.codigo) || String(a.codigo || '').localeCompare(String(b.codigo || '')));
+const cuentaEstudioDF = (ps) => ESTADOS_ESTUDIO.map(k => ps.filter(p => estadoEstudioDF(p) === k).length);
+const hoyDF = () => (D && D.hoy) || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+const nombreCsvEstudioDF = () => 'Estado seguimiento y tareas DF - ' + fechaDMA(hoyDF()).replace(/\//g, '-') + '.csv';
+const CABECERA_CSV_ESTUDIO = ['Obra', 'Apartado', 'Código', 'Punto', 'Ubicación', 'Estado'];
+
+// CSV para Excel en español y para una IA: UTF-8 con BOM, separado por punto y coma, una fila por punto
+function csvEstudioDF(obras) {
+  const campo = (v) => { const t = String(v ?? '').replace(/\r\n?/g, '\n').trim(); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const filas = puntosEstudioDF(obras).map(p => [p.obra, p.apartado, p.codigo, p.texto, p.ubicacion, estadoEstudioDF(p)]);
+  return '﻿' + [CABECERA_CSV_ESTUDIO].concat(filas).map(f => f.map(campo).join(';')).join('\r\n') + '\r\n';
+}
+function base64Utf8(texto) {
+  const b = new TextEncoder().encode(texto);
+  let bin = '';
+  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+function abrirEstudioDF() {
+  DF_EST = { para: new Set(contactosEstudioDF().map(c => c.id)), obras: new Set(obrasEstudioDF()), error: '', url: '' };
+  pintarEstudioDF();
+}
+
+function resumenEstudioDF() {
+  const E = DF_EST;
+  const elegidas = obrasEstudioDF().filter(o => E.obras.has(o));
+  if (!elegidas.length) return '<p class="meta">Elige al menos una obra.</p>';
+  const ps = puntosEstudioDF(elegidas);
+  const fila = (titulo, l, clase) => `<tr${clase ? ` class="${clase}"` : ''}><th scope="row">${esc(titulo)}</th>${cuentaEstudioDF(l).map(n => `<td>${n}</td>`).join('')}<td>${l.length}</td></tr>`;
+  const soloDF = ps.filter(cerradoSoloDF);
+  return `<table class="tabla df-est-tabla"><thead><tr><th scope="col">Obra</th>${ESTADOS_ESTUDIO.map(k => `<th scope="col"><span class="largo">${k}</span><span class="corto" aria-hidden="true">${CORTO_ESTADO_ESTUDIO[k]}</span></th>`).join('')}<th scope="col">Total</th></tr></thead><tbody>` +
+    elegidas.map(o => fila(o, ps.filter(p => p.obra === o))).join('') + (elegidas.length > 1 ? fila('Total', ps, 'total') : '') + '</tbody></table>' +
+    (soloDF.length ? `<details class="aviso naranja df-est-df"><summary>${soloDF.length === 1 ? '1 punto lo da por cerrado la DF, pero aquí no está marcado como ejecutado: va'
+      : soloDF.length + ' puntos los da por cerrados la DF, pero aquí no están marcados como ejecutados: van'} con el estado de la herramienta <span class="meta">(ver ${soloDF.length === 1 ? 'cuál' : 'cuáles'})</span></summary>
+      <ul class="df-lista">${soloDF.map(p => `<li>${esc(p.obra)} · ${esc(p.codigo || p.apartado)} · ${esc(estadoEstudioDF(p).toLowerCase())}</li>`).join('')}</ul></details>` : '');
+}
+
+// El enlace de descarga lleva el mismo archivo que se envía (se rehace al cambiar las obras)
+function archivoEstudioDF() {
+  const E = DF_EST;
+  if (E.url) { URL.revokeObjectURL(E.url); E.url = ''; }
+  const elegidas = obrasEstudioDF().filter(o => E.obras.has(o));
+  const a = $('df-est-descargar');
+  if (!a) return;
+  if (!elegidas.length) { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); return; }
+  E.url = URL.createObjectURL(new Blob([csvEstudioDF(elegidas)], { type: 'text/csv;charset=utf-8' }));
+  a.href = E.url;
+  a.removeAttribute('aria-disabled');
+}
+
+function pintarEstudioDF() {
+  const E = DF_EST;
+  if (!E) return;
+  const cab = cabDlg('Dirección facultativa', 'Enviar estado al estudio');
+  const cs = contactosEstudioDF();
+  if (!cs.length) {
+    abrirDlg(cab + `<p>No hay ningún contacto del estudio activo y con email. Añádelo en Contactos (tipo «Estudio») y vuelve a intentarlo.</p>
+      <div class="botones"><button type="button" class="btn-sec" data-accion="dlg-cerrar">Cerrar</button></div>`);
+    return;
+  }
+  const obras = obrasEstudioDF();
+  abrirDlg(cab + `<form id="f-df-est" novalidate>
+    <p>Se envía por email desde arquitectura@amalconsult.com un archivo CSV con todas las obras que elijas: una fila por punto de seguimiento o tarea, con su estado a ${esc(fechaDMA(hoyDF()))}. El estudio lo puede pasar a su IA o abrir en Excel. <strong>Una vez enviado no se puede deshacer.</strong></p>
+    <fieldset class="df-est-grupo"><legend>Para</legend>${cs.map(c => `<label class="chk"><input type="checkbox" name="para" value="${esc(c.id)}"${E.para.has(c.id) ? ' checked' : ''}>
+      <span>${esc([c.persona, c.empresa].filter(Boolean).join(' · ') || c.email)}<span class="meta">${esc(String(c.email).trim())}</span></span></label>`).join('')}</fieldset>
+    <fieldset class="df-est-grupo"><legend>Obras</legend><div class="df-est-obras">${obras.map(o => `<label class="chk"><input type="checkbox" name="obra" value="${esc(o)}"${E.obras.has(o) ? ' checked' : ''}> ${esc(o)}</label>`).join('')}</div></fieldset>
+    <div class="df-est-resumen" id="df-est-resumen">${resumenEstudioDF()}</div>
+    <p class="ayuda">Estados de la herramienta, no los de la DF. Ejecutado: marcado como ejecutado aquí. En ejecución: con responsable o plazo. Descartado: no se va a ejecutar. Sin ejecutar: el resto.</p>
+    ${E.error ? `<div class="error" role="alert">${esc(E.error)}</div>` : ''}
+    <div class="botones"><button type="button" class="btn-sec" data-accion="dlg-cerrar">Cancelar</button>
+      <a class="btn-sec df-est-bajar" id="df-est-descargar" download="${esc(nombreCsvEstudioDF())}">Descargar el archivo</a>
+      <button type="submit" class="btn-negro">Enviar al estudio</button></div>
+  </form>`);
+  $('f-df-est').addEventListener('change', leerEstudioDF);
+  archivoEstudioDF();
+  botonesEstudioDF();
+}
+function leerEstudioDF() {
+  const E = DF_EST, f = $('f-df-est');
+  if (!E || !f) return;
+  E.para = new Set(Array.from(f.querySelectorAll('input[name="para"]:checked')).map(x => x.value));
+  E.obras = new Set(Array.from(f.querySelectorAll('input[name="obra"]:checked')).map(x => x.value));
+  $('df-est-resumen').innerHTML = resumenEstudioDF();
+  archivoEstudioDF();
+  botonesEstudioDF();
+  enviarAltura();
+}
+function botonesEstudioDF() {
+  const E = DF_EST, f = $('f-df-est');
+  const hayObras = obrasEstudioDF().some(o => E.obras.has(o));
+  f.querySelector('[type="submit"]').disabled = !hayObras || !E.para.size;
+}
+
+async function enviarEstudioDF() {
+  const E = DF_EST, f = $('f-df-est');
+  if (!E || !f) return;
+  leerEstudioDF();
+  const para = Array.from(E.para), obras = obrasEstudioDF().filter(o => E.obras.has(o));
+  if (!para.length || !obras.length) return;
+  const r = await enviando(f.querySelector('[type="submit"]'), 'Enviando…', () =>
+    api('df_enviar_estado', { para, obras, csv: base64Utf8(csvEstudioDF(obras)), nombre: nombreCsvEstudioDF() }));
+  if (!DF_EST) return;   // se cerró mientras tanto
+  if (!r.ok) { E.error = textoErrorDF(r); pintarEstudioDF(); return; }
+  cerrarDlg();
+  OK = `Estado de seguimiento y tareas enviado al estudio (${r.enviados.join(', ')}): ${plural(r.n, 'punto', 'puntos')} de ${obras.join(', ')}.`;
   pintarDF();
 }
 
@@ -5313,7 +5475,8 @@ function cerrarDlg() {
   $('dlg').classList.add('oculto');
   $('dlg-caja').innerHTML = '';
   IMPORT = null; HECHO = null; EJEC = null; DESH = null; REVISAR = null; EDIT_PL = null; PROV_PL = null; NUEVO_PL = null; CONV = null;
-  DF_PUNTO = null; DF_IMP = null; DF_PDF_ACTA = null;
+  if (DF_EST && DF_EST.url) URL.revokeObjectURL(DF_EST.url);
+  DF_PUNTO = null; DF_IMP = null; DF_PDF_ACTA = null; DF_EST = null;
   if (FOTOS.hecho.length) limpiarFotosSin('hecho');
   if (DLG_FOCO && document.contains(DLG_FOCO)) DLG_FOCO.focus();
   DLG_FOCO = null;
@@ -6410,6 +6573,7 @@ const ACCIONES = {
   'df-actas': () => abrirActasDF(),
   'df-publicar': (el) => publicarDecisionesDF(el),
   'df-copiar-frase': (el) => copiarFraseDF(el),
+  'df-estudio': () => abrirEstudioDF(),
   'df-pdf': (el) => { DF_PDF_ACTA = el.dataset.id; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
   'df-reabrir': (el) => marcarDF(false, el),
   'df-l-ejecutado': (el) => ejecutadoLineaDF(el),
@@ -6456,6 +6620,7 @@ document.addEventListener('submit', (e) => {
   else if (f.id === 'f-df-ejec') { e.preventDefault(); marcarDF(true, $('df-e-guardar')); }
   else if (f.id === 'f-df-com') { e.preventDefault(); comentarDF(); }
   else if (f.id === 'f-df-imp') { e.preventDefault(); aplicarImportarDF(); }
+  else if (f.id === 'f-df-est') { e.preventDefault(); enviarEstudioDF(); }
   else if (f.dataset.form === 'df-linea') { e.preventDefault(); guardarLineaDF(f); }
 });
 
