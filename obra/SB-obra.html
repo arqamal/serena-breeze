@@ -361,6 +361,7 @@
   /* Barra de Dirección facultativa: botones más compactos para que quepan en una fila (11/12/2026) */
   #sec-df .filtros .btn-sec, #sec-df .filtros .btn-negro { padding: 0 12px; font-size: 11px; letter-spacing: 1px; white-space: nowrap; }
   #sec-df .filtros .seg button { padding: 0 12px; letter-spacing: 1px; }
+  #sec-df .filtros.df-periodo { margin-top: -6px; }
   #sec-df .filtros .hueco { flex: 1 1 0; }
   .df-ultima { margin: 0 20px 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; color: var(--slate); }
   .df-ultima strong { color: var(--text); font-weight: 500; }
@@ -1000,6 +1001,12 @@
       <button type="button" class="btn-sec oculto" id="df-publicar" data-accion="df-publicar">Actualizar BD Decisiones DF</button>
       <button type="button" class="btn-sec oculto" id="df-actas" data-accion="df-actas">Actas</button>
       <button type="button" class="btn-negro oculto" id="df-importar" data-accion="df-importar">Importar acta</button>
+    </div>
+    <div class="filtros df-periodo oculto" id="df-periodo-fila">
+      <div class="seg" role="group" aria-label="Periodo" id="df-periodo"></div>
+      <label class="oculto-visual" for="df-acta-sel">Acta</label>
+      <select class="ctrl" id="df-acta-sel"></select>
+      <span class="meta" id="df-periodo-info" role="status"></span>
     </div>
     <div class="df-ultima" id="df-ultima"></div>
     <div id="df-cont"></div>
@@ -3030,7 +3037,8 @@ function pendReunion(r) {
 // fotos; oficina técnica y jefe de obra ponen responsable, plazo y urgente y marcan lo ejecutado;
 // jefe de obra, encargado y estudio comentan; lectura ve.
 // Listo = marcado como ejecutado, dado por Ejecutado / Hecho en el acta de PM2, o descartado.
-const FILTRO_DF = { obra: '', resp: '', q: '' };
+// periodo (14/12/2026): '' todo · '30d' · '6m' · '1a' · 'ultima' (la última acta) · 'acta:N' (un acta elegida en el desplegable)
+const FILTRO_DF = { obra: '', resp: '', q: '', periodo: '' };
 const DF_VISTA = { seg: 'pendiente', tar: 'pendiente' };
 const DF_SIN_RESP = '__sin';
 let DF_PUNTO = null;      // punto abierto en la ventana
@@ -3148,8 +3156,49 @@ function dfObras() {
   const hay = new Set(dfPuntos().map(p => p.obra));
   return lista.filter(o => hay.has(o)).concat(Array.from(hay).filter(o => lista.indexOf(o) === -1).sort());
 }
-function dfEnFiltro(p) {
+// ── Filtro por acta o periodo (14/12/2026) ──
+// Un punto «sale en» el acta N si N está entre la primera acta en que apareció (acta_origen; en las tareas sin ella, la
+// primera acta desde su fecha de alta) y la última en que salió (ultima_acta): PM2 arrastra lo abierto de acta en acta
+// hasta que se cierra, y lo cerrado sale por última vez en el acta en que se cierra. Un periodo = las actas de esas fechas.
+const PERIODOS_DF = [['', 'Todo'], ['30d', '30 días'], ['6m', '6 meses'], ['1a', '1 año'], ['ultima', 'Última acta']];
+function restarFechaDF(iso, dias, meses) {
+  const [a, m, d] = iso.split('-').map(Number);
+  if (meses) {
+    const ultimo = new Date(Date.UTC(a, m - 1 - meses + 1, 0)).getUTCDate();   // sin pasarse del último día del mes
+    return new Date(Date.UTC(a, m - 1 - meses, Math.min(d, ultimo))).toISOString().slice(0, 10);
+  }
+  return new Date(Date.UTC(a, m - 1, d - dias)).toISOString().slice(0, 10);
+}
+// Números de las actas que entran en el filtro, o null si no hay filtro
+function actasFiltroDF() {
+  const f = FILTRO_DF.periodo;
+  if (!f) return null;
+  const actas = dfActas();
+  if (f === 'ultima') return new Set(actas.length ? [Number(actas[0].numero)] : []);
+  if (f.indexOf('acta:') === 0) return new Set([Number(f.slice(5))]);
+  const hoy = (D && D.hoy) || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const desde = f === '30d' ? restarFechaDF(hoy, 30) : f === '6m' ? restarFechaDF(hoy, 0, 6) : restarFechaDF(hoy, 0, 12);
+  return new Set(actas.filter(a => soloFecha(a.fecha) >= desde).map(a => Number(a.numero)));
+}
+function rangoActasDF(p) {
+  const ult = Number(p.ultima_acta) || 0;
+  let ori = Number(p.acta_origen) || 0;
+  if (!ori) {
+    const f = soloFecha(p.fecha_alta);
+    const a = esIso(f) ? dfActas().slice().reverse().find(x => soloFecha(x.fecha) >= f) : null;
+    ori = a ? Number(a.numero) : ult;
+  }
+  return [Math.min(ori || ult, ult || ori), Math.max(ori, ult)];
+}
+function dfEnPeriodo(p, actas) {
+  if (!actas) return true;
+  const [ini, fin] = rangoActasDF(p);
+  for (const n of actas) if (n >= ini && n <= fin) return true;
+  return false;
+}
+function dfEnFiltro(p, actas) {
   if (FILTRO_DF.obra && p.obra !== FILTRO_DF.obra) return false;
+  if (FILTRO_DF.periodo && !dfEnPeriodo(p, actas === undefined ? actasFiltroDF() : actas)) return false;
   if (FILTRO_DF.resp === DF_SIN_RESP) { if (!dfMarcable(p) || String(p.responsable || '').trim()) return false; }
   else if (FILTRO_DF.resp && String(p.responsable || '').trim() !== FILTRO_DF.resp) return false;
   const q = FILTRO_DF.q;
@@ -3206,6 +3255,13 @@ function prepararDF() {
     pintarDF();
   });
   $('df-resp').addEventListener('change', () => { FILTRO_DF.resp = $('df-resp').value; pintarDF(); });
+  $('df-periodo').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-df-periodo]');
+    if (!b) return;
+    FILTRO_DF.periodo = b.dataset.dfPeriodo;
+    pintarDF();
+  });
+  $('df-acta-sel').addEventListener('change', () => { FILTRO_DF.periodo = $('df-acta-sel').value ? 'acta:' + $('df-acta-sel').value : ''; pintarDF(); });
   $('df-buscar').addEventListener('input', () => { FILTRO_DF.q = $('df-buscar').value.trim().toLowerCase(); pintarDF(); });
   $('df-cont').addEventListener('click', (e) => {
     const b = e.target.closest('[data-df-vista]');
@@ -3258,6 +3314,17 @@ function pintarDF() {
     resps.map(r => `<option${r === FILTRO_DF.resp ? ' selected' : ''}>${esc(r)}</option>`).join('');
   const editar = puede('editar_df');
   const actas = dfActas();
+  // Fila de periodo: Todo · 30 días · 6 meses · 1 año · Última acta · desplegable con todas las actas
+  if (FILTRO_DF.periodo.indexOf('acta:') === 0 && !actas.some(a => 'acta:' + Number(a.numero) === FILTRO_DF.periodo)) FILTRO_DF.periodo = '';
+  if (!actas.length) FILTRO_DF.periodo = '';
+  $('df-periodo-fila').classList.toggle('oculto', !actas.length || !dfPuntos().length);
+  $('df-periodo').innerHTML = PERIODOS_DF.map(([k, txt]) => `<button type="button" data-df-periodo="${k}" aria-pressed="${FILTRO_DF.periodo === k}"${k === 'ultima' && actas.length ? ` title="${esc(nActa(actas[0].numero) + ' · ' + fechaDMA(actas[0].fecha))}"` : ''}>${txt}</button>`).join('');
+  $('df-acta-sel').innerHTML = '<option value="">Elegir acta…</option>' + actas.map(a => `<option value="${Number(a.numero)}"${FILTRO_DF.periodo === 'acta:' + Number(a.numero) ? ' selected' : ''}>${esc(nActa(a.numero) + ' · ' + fechaDMA(a.fecha) + (a.tipo ? ' · ' + a.tipo : ''))}</option>`).join('');
+  const actasF = actasFiltroDF();
+  const nums = actasF ? Array.from(actasF).sort((x, y) => x - y).map(n => String(n).padStart(2, '0')) : [];
+  $('df-periodo-info').textContent = !actasF ? '' : !nums.length ? 'Ninguna acta en ese periodo'
+    : FILTRO_DF.periodo.indexOf('acta:') === 0 ? 'Todo lo que trae el acta ' + nums[0]
+    : nums.length === 1 ? 'Acta ' + nums[0] + ': todo lo que trae' : 'Actas ' + nums.slice(0, -1).join(', ') + ' y ' + nums[nums.length - 1] + ': todo lo que traen';
   pintarFlujoDF();
   $('df-importar').classList.toggle('oculto', !editar || !!D.df_falta);
   $('df-actas').classList.toggle('oculto', !actas.length);
@@ -3281,8 +3348,8 @@ function pintarDF() {
     enviarAltura();
     return;
   }
-  const lista = dfPuntos().filter(dfEnFiltro);
-  const conFiltro = FILTRO_DF.resp || FILTRO_DF.q ? ' con ese filtro' : '';
+  const lista = dfPuntos().filter(p => dfEnFiltro(p, actasF));
+  const conFiltro = FILTRO_DF.resp || FILTRO_DF.q || FILTRO_DF.periodo ? ' con ese filtro' : '';
   if (DF_ABIERTA && !lista.some(p => p.id === DF_ABIERTA && dfDesplegable(p))) DF_ABIERTA = null;
   const sugerencias = puede('marcar_df') ? `<datalist id="df-resps-l">${sugerenciasResponsableDF().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : '';
   $('df-cont').innerHTML = ok + sugerencias + (FILTRO_DF.obra ? [FILTRO_DF.obra] : obras).map(o => bloqueDF(o, lista.filter(p => p.obra === o), conFiltro)).join('');
