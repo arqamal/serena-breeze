@@ -1958,6 +1958,38 @@ function guardarSinGenerarPdf(tipo) {
     });
 }
 
+// Lo que normalmente se adjunta a una reserva/compraventa. El plano de
+// garaje solo aplica a apartamentos: las villas no llevan plaza de garaje
+// (mismo criterio que esApartamento_ en GeneradorContratos.gs: villas con
+// un dígito, 2SB1…; apartamentos con tres, 2SB101…).
+function documentosAdjuntosEsperados(codViv) {
+  const esApartamento = /^[23]SB\d{3,}$/.test(codViv || '');
+  return [
+    esApartamento ? 'Planos (urbanización, garaje y vivienda)' : 'Planos (urbanización y vivienda)',
+    'Memoria de calidades',
+    'Extras de contrato'
+  ];
+}
+
+// Aviso obligatorio antes de generar/regenerar el PDF: sin adjuntos, que
+// sea a propósito; con adjuntos, que sean los que tocan. Devuelve true si
+// se acepta. Al editar sin adjuntos nuevos se avisa de que, si ya había
+// adjuntos guardados, después se podrán mantener (eso se pregunta aparte).
+function confirmarAdjuntos(tipo, modo, archivos) {
+  const etiqueta = tipo === 'reserva' ? 'la reserva' : 'la compraventa';
+  const lista = documentosAdjuntosEsperados(SESSION_COD_VIV).map(d => '  • ' + d).join('\n');
+  let texto;
+  if (!archivos.length) {
+    texto = modo === 'editar'
+      ? 'No has añadido adjuntos nuevos.\n\nSi ' + etiqueta + ' ya tenía adjuntos guardados, a continuación podrás mantenerlos. Si no, el PDF quedará SIN adjuntos:\n' + lista + '\n\n¿Seguro que quieres continuar?'
+      : '¿Seguro que quieres generar ' + etiqueta + ' SIN adjuntos?\n\nNormalmente lleva:\n' + lista;
+  } else {
+    texto = '¿Has adjuntado todo lo que corresponde?\n' + lista +
+      '\n\nAdjuntos seleccionados (' + archivos.length + '):\n' + archivos.map(f => '  • ' + f.name).join('\n');
+  }
+  return confirm(texto);
+}
+
 function enviarFormulario(tipo, modo) {
   modo = modo || 'nuevo';
   if (modo === 'editar') {
@@ -1968,11 +2000,12 @@ function enviarFormulario(tipo, modo) {
       if (!confirm('El Doc de ' + (tipo === 'reserva' ? 'esta reserva' : 'esta compraventa') + ' se ha editado a mano. Si continúas, se regenera el PDF desde la plantilla y esa edición se pierde. ¿Seguro que quieres continuar?')) return;
     }
   }
-  const campos = recogerCamposFormulario(tipo);
   // Los adjuntos a fusionar se fijan AQUÍ, antes de llamar al backend: de
   // eso depende que el aviso por email salga ya o quede pendiente hasta
   // que el PDF definitivo (fusionado) esté guardado.
   const archivos = ADJUNTOS_FILES.slice();
+  if (!confirmarAdjuntos(tipo, modo, archivos)) return;
+  const campos = recogerCamposFormulario(tipo);
 
   const btn = document.getElementById('btn-generar');
   btn.disabled = true;
