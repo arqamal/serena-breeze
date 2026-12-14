@@ -197,7 +197,28 @@
     .solo-movil { display: inline; }
   }
 
-  /* Ventana: tarea abierta desde el calendario */
+  /* Historial: lo hecho en los últimos 30 días, con «Deshacer» */
+  .hist { margin: 0 20px; max-width: 920px; }
+  .hist-dia { font-family: 'Oswald', sans-serif; font-weight: 400; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; color: var(--black); margin: 20px 0 2px; }
+  .hi-lote { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border); align-items: start; }
+  .hi-lote.deshecho .hi-cuerpo { opacity: .55; }
+  .hi-hora { font-size: 13px; color: var(--slate); padding-top: 1px; font-variant-numeric: tabular-nums; }
+  .hi-accion { font-size: 14px; color: var(--black); font-weight: 500; }
+  .hi-tarea { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 13px; line-height: 1.4; }
+  .hi-tarea button { background: none; border: none; padding: 0; text-align: left; color: var(--text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font-size: 13px; line-height: 1.4; }
+  .hi-tarea .borrada { color: var(--slate); }
+  .hi-det { margin: 4px 0 0; padding-left: 16px; font-size: 13px; color: var(--slate); line-height: 1.45; }
+  .hi-acc { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .hi-estado { font-size: 12px; color: var(--slate); white-space: nowrap; }
+  .hi-acc .error { max-width: 220px; text-align: right; }
+  @media (max-width: 599px) {
+    .hist { margin-left: 12px; margin-right: 12px; }
+    .hi-lote { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
+    .hi-acc { grid-column: 2; align-items: flex-start; text-align: left; }
+    .hi-acc .error { text-align: left; }
+  }
+
+  /* Ventana: tarea abierta desde el calendario o el historial */
   .modal { position: fixed; inset: 0; z-index: 50; background: rgba(17, 17, 17, .55); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; }
   .modal-caja { width: 100%; max-width: 560px; background: var(--white); padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
   .modal-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -295,6 +316,7 @@
       <div class="seg" role="group" aria-label="Vista" id="f-vista">
         <button type="button" data-vista="lista" aria-pressed="true">Lista</button>
         <button type="button" data-vista="cal" aria-pressed="false">Calendario</button>
+        <button type="button" data-vista="hist" aria-pressed="false">Historial</button>
       </div>
       <input type="search" class="ctrl" id="f-buscar" placeholder="Buscar" aria-label="Buscar en el texto">
     </div>
@@ -332,6 +354,12 @@
       <span class="solo-movil">Pulsa un día para ver sus tareas.</span>
     </div>
     <div class="mlista" id="mlista"></div>
+  </section>
+
+  <!-- Historial: lo hecho en los últimos 30 días -->
+  <section class="hist oculto" id="hist" aria-label="Historial">
+    <p class="meta" id="hist-intro"></p>
+    <div id="hist-lista"></div>
   </section>
 
   <div id="modal" class="modal oculto" role="dialog" aria-modal="true" aria-label="Tarea">
@@ -405,6 +433,8 @@ let CAL_DIA = '';                               // día elegido en el calendario
 let ARRASTRE = null;                            // tarea que se está arrastrando a otro día
 let CARGADO = false;
 let VER_TAREAS = 'pendientes';                  // columna de tareas: 'pendientes' o 'hechas'
+let HIST = null;                                // lo que devuelve «historial» (o { error })
+const HIST_ERROR = {};                          // lote → por qué no se ha podido deshacer
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -492,6 +522,7 @@ async function cargar() {
   D = { hoy: r.hoy, obras: r.obras, tareas: r.tareas, fotos: r.fotos };
   if (ABIERTA && !porId(ABIERTA)) ABIERTA = null;
   if (!CAL_MES) CAL_MES = r.hoy.slice(0, 7);
+  if (VISTA === 'hist') await cargarHistorial(false);
   CARGADO = true;
   $('cargando').classList.add('oculto');
   pintar();
@@ -534,12 +565,16 @@ const ordenCerradas = (a, b) => String(b.fecha_cierre).localeCompare(String(a.fe
 // ─── PINTAR ─────────────────────────────────────────────────────────
 function pintar() {
   pintarFiltros();
-  const enCal = VISTA === 'cal';
+  const enCal = VISTA === 'cal', enLista = VISTA === 'lista';
   document.querySelectorAll('#f-vista [data-vista]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === VISTA)));
-  $('cols').classList.toggle('oculto', !CARGADO || enCal);
+  $('cols').classList.toggle('oculto', !CARGADO || !enLista);
   $('cal').classList.toggle('oculto', !CARGADO || !enCal);
-  $('f-col').classList.toggle('oculto', enCal);
-  if (enCal) {
+  $('hist').classList.toggle('oculto', !CARGADO || VISTA !== 'hist');
+  $('f-col').classList.toggle('oculto', !enLista);
+  if (VISTA === 'hist') {
+    $('lista-Tarea').innerHTML = ''; $('lista-Nota').innerHTML = ''; $('mcal').innerHTML = ''; $('mlista').innerHTML = '';
+    pintarHistorial();
+  } else if (enCal) {
     // Solo una vista pintada a la vez: la tarjeta abierta no se repite (ni sus campos)
     $('lista-Tarea').innerHTML = ''; $('lista-Nota').innerHTML = '';
     if (CARGADO) pintarCalendario();
@@ -669,9 +704,120 @@ $('mcal').addEventListener('drop', (e) => {
   moverPlazo(id, d.dataset.dia);
 });
 
-// La tarea abierta desde el calendario va en una ventana, con la misma tarjeta que en la lista
+// ─── HISTORIAL ──────────────────────────────────────────────────────
+// Lo que has hecho en los últimos 30 días (pestaña Cambios), por días. Cada acción con «Deshacer» o, si es un
+// deshacer, «Rehacer». Lo ya deshecho sale atenuado. Respeta el filtro de obra y el buscador.
+async function cargarHistorial(repintar) {
+  const r = await api('historial');
+  HIST = r.ok ? r : { error: textoError(r) };
+  if (repintar !== false) pintar();
+}
+const loteHist = (id) => (HIST && HIST.lotes || []).find(l => l.lote === id);
+const tareaHist = (id) => porId(id) || (HIST && HIST.tareas && HIST.tareas[id]) || null;
+// Profundidad de un deshacer: 0 acción normal, 1 deshacer, 2 rehacer… y la acción original
+function raizHist(l) {
+  let n = 0, x = l;
+  while (x && x.accion === 'deshacer') { n++; x = loteHist(x.deshace); }
+  return { nivel: n, original: x };
+}
+const NOMBRES_ACCION = { crear: 'Apuntada', editar: 'Cambiada', cerrar: 'Cerrada', borrar: 'Borrada', fotos: 'Fotos', deshacer: 'Deshecho' };
+function describirHist(l) {
+  const r = raizHist(l);
+  if (r.nivel) {
+    const base = r.original ? describirHist(r.original) : { titulo: 'una acción de hace más de 30 días', det: [] };
+    return { titulo: (r.nivel % 2 ? 'Deshecho: ' : 'Rehecho: ') + base.titulo.charAt(0).toLowerCase() + base.titulo.slice(1), det: base.det };
+  }
+  const ct = l.cambios.filter(c => c.tab === 'Tareas'), cf = l.cambios.filter(c => c.tab === 'Fotos');
+  const t = tareaHist(l.tareas[0]) || {};
+  const nota = t.tipo === 'Nota';
+  const fotos = (n) => n ? plural(n, 'foto', 'fotos') : '';
+  if (l.accion === 'crear') {
+    const n = cf.filter(c => c.campo === '*').length;
+    return { titulo: (nota ? 'Apuntado en «A tener en cuenta»' : 'Apuntada una tarea') + (n ? ' con ' + fotos(n) : ''), det: [] };
+  }
+  if (l.accion === 'cerrar') {
+    const c = ct.find(x => x.campo === 'cerrada');
+    const cierra = c && c.despues === 'TRUE';
+    return { titulo: nota ? (cierra ? 'Archivada' : 'Recuperada') : (cierra ? 'Marcada hecha' : 'Vuelta a pendientes'), det: [] };
+  }
+  if (l.accion === 'borrar') return { titulo: 'Borrada', det: [] };
+  if (l.accion === 'fotos') {
+    const mas = cf.filter(c => c.campo === '*').length, menos = cf.filter(c => c.campo === 'borrado' && c.despues === 'TRUE').length;
+    return { titulo: [mas ? 'Añadidas ' + fotos(mas) : '', menos ? 'Quitada' + (menos > 1 ? 's ' : ' ') + fotos(menos) : ''].filter(Boolean).join(' · ') || 'Fotos', det: [] };
+  }
+  if (l.accion === 'editar') {
+    const det = ct.map(c => {
+      if (c.campo === 'tipo') return c.despues === 'Nota' ? 'Pasada a «A tener en cuenta»' : 'Pasada a tareas';
+      if (c.campo === 'texto') return 'Texto: «' + c.antes.slice(0, 80) + (c.antes.length > 80 ? '…' : '') + '» → «' + c.despues.slice(0, 80) + (c.despues.length > 80 ? '…' : '') + '»';
+      if (c.campo === 'obra') return 'Obra: ' + c.antes + ' → ' + c.despues;
+      if (c.campo === 'plazo') return 'Plazo: ' + (fechaDM(c.antes) || 'sin plazo') + ' → ' + (fechaDM(c.despues) || 'sin plazo');
+      return c.campo;
+    }).filter((x, i, a) => a.indexOf(x) === i);
+    // Pasar a «A tener en cuenta» también quita el plazo: no hace falta decirlo dos veces
+    const tipo = det.find(x => /^Pasada/.test(x));
+    return { titulo: tipo || 'Cambiada', det: tipo ? det.filter(x => x !== tipo && !/^Plazo: .* → sin plazo$/.test(x)) : det };
+  }
+  return { titulo: NOMBRES_ACCION[l.accion] || l.accion, det: [] };
+}
+
+function pintarHistorial() {
+  if (!HIST) { $('hist-intro').textContent = 'Cargando…'; $('hist-lista').innerHTML = ''; return; }
+  if (HIST.error) { $('hist-intro').textContent = HIST.error; $('hist-lista').innerHTML = ''; return; }
+  $('hist-intro').textContent = 'Lo que has hecho en los últimos ' + HIST.dias + ' días. «Deshacer» lo deja como estaba antes; solo se puede si no lo has vuelto a cambiar después.';
+  const q = norm(BUSCAR.trim());
+  const lotes = HIST.lotes.filter(l => {
+    const ts = l.tareas.map(tareaHist).filter(Boolean);
+    return (FILTRO === TODAS || ts.some(t => t.obra === FILTRO)) && (!q || ts.some(t => norm(t.texto).indexOf(q) !== -1));
+  });
+  if (!lotes.length) {
+    $('hist-lista').innerHTML = `<div class="vacio">${HIST.lotes.length ? 'Nada' + (FILTRO === TODAS ? '' : ' en ' + esc(FILTRO)) + (q ? ' que coincida con «' + esc(BUSCAR.trim()) + '»' : '') + ' en los últimos ' + HIST.dias + ' días.' : 'Todavía no has hecho nada.'}</div>`;
+    return;
+  }
+  let dia = '', h = '';
+  lotes.forEach(l => {
+    const d = String(l.fecha).slice(0, 10);
+    if (d !== dia) {
+      dia = d;
+      const n = diasEntre(d, HIST.hoy);
+      h += `<h3 class="hist-dia">${n === 0 ? 'Hoy · ' : n === 1 ? 'Ayer · ' : ''}${esc(fechaLarga(d))}</h3>`;
+    }
+    const des = describirHist(l);
+    const tareas = l.tareas.map(id => {
+      const t = tareaHist(id);
+      if (!t) return '';
+      const texto = esc(t.texto.length > 140 ? t.texto.slice(0, 140) + '…' : t.texto);
+      const viva = porId(id);
+      return `<div class="hi-tarea">${FILTRO === TODAS ? `<span class="marca obra">${esc(t.obra)}</span>` : ''}` +
+        (viva ? `<button type="button" data-tarea-hist="${esc(id)}">${texto}</button>` : `<span class="borrada">${texto} (borrada)</span>`) + '</div>';
+    }).join('');
+    const rehacer = raizHist(l).nivel % 2 === 1;
+    const acc = l.deshecho ? `<span class="hi-estado">Deshecho</span>`
+      : `<button type="button" class="btn-peq" data-deshacer-lote="${esc(l.lote)}">${rehacer ? 'Rehacer' : 'Deshacer'}</button>`;
+    h += `<div class="hi-lote${l.deshecho ? ' deshecho' : ''}">
+      <div class="hi-hora">${esc(String(l.fecha).slice(11, 16))}</div>
+      <div class="hi-cuerpo"><div class="hi-accion">${esc(des.titulo)}</div>${tareas}${des.det.length ? `<ul class="hi-det">${des.det.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>
+      <div class="hi-acc">${acc}${HIST_ERROR[l.lote] ? `<div class="error">${esc(HIST_ERROR[l.lote])}</div>` : ''}</div>
+    </div>`;
+  });
+  $('hist-lista').innerHTML = h;
+}
+
+async function deshacerDesdeHistorial(lote, btn) {
+  btn.disabled = true;
+  delete HIST_ERROR[lote];
+  const r = await api('deshacer', { lote });
+  if (!r.ok) {
+    HIST_ERROR[lote] = r.motivo === 'conflicto' ? 'No se puede: lo has vuelto a cambiar después.' : textoError(r);
+    btn.disabled = false;
+    pintar();
+    return;
+  }
+  await cargar();
+}
+
+// La tarea abierta desde el calendario o el historial va en una ventana, con la misma tarjeta que en la lista
 function pintarModal() {
-  const t = VISTA === 'cal' && ABIERTA ? porId(ABIERTA) : null;
+  const t = VISTA !== 'lista' && ABIERTA ? porId(ABIERTA) : null;
   const estaba = !$('modal').classList.contains('oculto');
   $('modal').classList.toggle('oculto', !t);
   document.body.style.overflow = t ? 'hidden' : '';
@@ -1004,7 +1150,17 @@ async function accionTarjeta(accion, id, el) {
 $('app').addEventListener('click', async (e) => {
   if (e.target.id === 'modal') { cerrarModal(); return; }   // pulsar fuera de la ventana la cierra
   const vista = e.target.closest('[data-vista]');
-  if (vista) { VISTA = vista.dataset.vista; guardarLocal(CLAVE_VISTA, VISTA); ABIERTA = null; pintar(); return; }
+  if (vista) {
+    VISTA = vista.dataset.vista;
+    if (VISTA !== 'hist') guardarLocal(CLAVE_VISTA, VISTA);   // el historial no se queda como vista al volver a entrar
+    ABIERTA = null;
+    if (VISTA === 'hist') { HIST = null; pintar(); await cargarHistorial(); } else pintar();
+    return;
+  }
+  const deshLote = e.target.closest('[data-deshacer-lote]');
+  if (deshLote) { await deshacerDesdeHistorial(deshLote.dataset.deshacerLote, deshLote); return; }
+  const tareaHistBtn = e.target.closest('[data-tarea-hist]');
+  if (tareaHistBtn) { ABIERTA = tareaHistBtn.dataset.tareaHist; pintar(); return; }
   const mes = e.target.closest('[data-mes]');
   if (mes) { CAL_MES = Number(mes.dataset.mes) ? sumarMes(CAL_MES, Number(mes.dataset.mes)) : D.hoy.slice(0, 7); CAL_DIA = ''; pintar(); return; }
   const tareaCal = e.target.closest('#cal [data-tarea]');
