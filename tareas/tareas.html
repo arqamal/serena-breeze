@@ -80,7 +80,9 @@
   .obras button { min-height: 40px; padding: 0 12px; border: 1px solid var(--border); background: var(--white); color: var(--text); cursor: pointer; font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; white-space: nowrap; }
   .obras button[aria-pressed="true"] { background: var(--black); border-color: var(--black); color: var(--white); }
   .obras .n { opacity: .65; margin-left: 5px; font-size: 12px; }
-  .filtros input[type="search"] { flex: 0 1 220px; min-height: 40px; font-size: 14px; }
+  .filtros-der { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .filtros-der input[type="search"] { width: 200px; min-height: 40px; font-size: 14px; }
+  #f-vista button { min-height: 40px; padding: 0 14px; font-size: 12px; }
   .vista-movil { margin: 0 20px 14px; display: none; }
 
   /* Columnas */
@@ -141,6 +143,65 @@
   .desl figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--slate); }
   .desl-n { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 500; }
 
+  /* Calendario de plazos (como el de kilometraje) */
+  .calendario { margin: 0 20px; }
+  .cal-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .cal-nav-btn { font-family: 'Oswald', sans-serif; font-size: 16px; width: 40px; height: 40px; cursor: pointer; background: var(--white); color: var(--slate); border: 1px solid var(--border); }
+  .cal-nav-btn:hover { border-color: var(--black); color: var(--black); }
+  .cal-titulo { font-family: 'Oswald', sans-serif; font-size: 20px; letter-spacing: 1px; text-transform: uppercase; color: var(--black); min-width: 190px; text-align: center; }
+  .cal-cuenta { margin-left: auto; }
+  .mcal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+  .mcal-h { font-family: 'Oswald', sans-serif; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); padding: 8px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--off-white); }
+  .mcal-d { min-height: 104px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; background: var(--white); min-width: 0; outline: none; }
+  .mcal-d:hover { background: #FBFAF8; }
+  .mcal-d:focus-visible { box-shadow: inset 0 0 0 2px var(--slate); }
+  .mcal-d.we { background: #FBFAF8; }
+  .mcal-d.fuera { background: var(--off-white); cursor: default; }
+  .mcal-d.elegido, .mcal-d.destino { box-shadow: inset 0 0 0 2px var(--black); background: #F2F2F2; }
+  .mcal-n { font-family: 'Oswald', sans-serif; font-size: 12px; color: var(--text); align-self: flex-start; padding: 1px 6px; line-height: 18px; }
+  .mcal-d.hoy .mcal-n { background: var(--black); color: var(--white); }
+  .tchip { font-size: 11px; line-height: 1.3; padding: 3px 6px; border: 1px solid var(--border); background: var(--white); color: var(--text); text-align: left; cursor: grab; width: 100%; }
+  .tchip span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tchip b { font-family: 'Oswald', sans-serif; font-weight: 400; letter-spacing: .5px; margin-right: 4px; }
+  .tchip:hover, .tchip:focus-visible { border-color: var(--black); outline: none; }
+  .tchip.vencida { background: var(--rojo); border-color: var(--rojo); color: var(--white); }
+  .tchip.pronto { background: var(--naranja-fondo); border-color: var(--naranja-borde); color: var(--naranja-texto); }
+  .tchip.arrastrando { opacity: .4; }
+  .puntos { display: none; gap: 3px; flex-wrap: wrap; padding: 0 4px; }
+  .punto { width: 7px; height: 7px; display: inline-block; background: var(--white); border: 1px solid var(--slate); }
+  .punto.vencida { background: var(--rojo); border-color: var(--rojo); }
+  .punto.pronto { background: var(--naranja-fondo); border-color: var(--naranja-texto); }
+  .leyenda { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11px; color: var(--slate); margin-top: 10px; }
+  .leyenda i { display: inline-block; width: 10px; height: 10px; border: 1px solid; vertical-align: -1px; margin-right: 6px; }
+  .leyenda .l-venc { background: var(--rojo); border-color: var(--rojo); }
+  .leyenda .l-pronto { background: var(--naranja-fondo); border-color: var(--naranja-borde); }
+  .leyenda .l-normal { background: var(--white); border-color: var(--slate); }
+  .solo-movil { display: none; }
+  .mlista { display: none; margin-top: 8px; }
+  .mdia-tit { font-family: 'Oswald', sans-serif; font-weight: 400; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: var(--black); margin: 14px 0 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .mitem { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--white); border: 1px solid var(--border); padding: 10px; cursor: pointer; color: var(--text); font-size: 14px; line-height: 1.35; margin-bottom: 6px; }
+  .mitem .mtexto { flex: 1; min-width: 0; }
+  .mitem.vencida { border-left: 3px solid var(--rojo); }
+  .mvacio { padding: 16px 4px; font-size: 13px; color: var(--slate); }
+  @media (max-width: 899px) {
+    .mcal-d { min-height: 52px; padding: 4px 2px; }
+    .mcal-h { padding: 6px 2px; letter-spacing: 1px; text-align: center; }
+    .mcal-d .tchip { display: none; }
+    .puntos { display: flex; }
+    .mlista { display: block; }
+    .cal-titulo { min-width: 0; font-size: 16px; }
+    .solo-escritorio { display: none; }
+    .solo-movil { display: inline; }
+  }
+
+  /* Ventana: tarea abierta desde el calendario */
+  .modal { position: fixed; inset: 0; z-index: 50; background: rgba(17, 17, 17, .55); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; }
+  .modal-caja { width: 100%; max-width: 560px; background: var(--white); padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .modal-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .modal-cerrar { background: none; border: none; font-size: 26px; line-height: 1; cursor: pointer; color: var(--slate); min-width: 40px; min-height: 40px; }
+  .modal-cerrar:hover { color: var(--black); }
+  .modal .tj { cursor: default; border-color: var(--black); }
+
   /* Aviso con «Deshacer» */
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 14px;
     max-width: calc(100vw - 32px); padding: 10px 10px 10px 18px; background: var(--black); color: var(--white); font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
@@ -166,7 +227,10 @@
     .nueva-botones-foto .btn-foto { flex: 1 1 0; }
     .nueva-fila .btn-negro { flex: 1 1 100%; margin-left: 0; min-height: 48px; }
     .atajo { display: none; }
-    .filtros input[type="search"] { flex: 1 1 100%; }
+    .filtros-der { flex: 1 1 100%; }
+    .filtros-der input[type="search"] { flex: 1 1 0; width: auto; }
+    .calendario { margin-left: 12px; margin-right: 12px; }
+    .modal { padding: 12px 8px; }
   }
 </style>
 </head>
@@ -224,7 +288,13 @@
 
   <div class="filtros">
     <div class="obras" role="group" aria-label="Obra" id="f-obras"></div>
-    <input type="search" class="ctrl" id="f-buscar" placeholder="Buscar" aria-label="Buscar en el texto">
+    <div class="filtros-der">
+      <div class="seg" role="group" aria-label="Vista" id="f-vista">
+        <button type="button" data-vista="lista" aria-pressed="true">Lista</button>
+        <button type="button" data-vista="cal" aria-pressed="false">Calendario</button>
+      </div>
+      <input type="search" class="ctrl" id="f-buscar" placeholder="Buscar" aria-label="Buscar en el texto">
+    </div>
   </div>
   <div class="seg vista-movil" role="group" aria-label="Columna" id="f-col">
     <button type="button" data-col="Tarea" aria-pressed="true">Pendientes<span class="n" id="n-col-Tarea"></span></button>
@@ -241,6 +311,28 @@
       <h2 id="h-Nota">A tener en cuenta <span class="num" id="num-Nota"></span></h2>
       <div id="lista-Nota"></div>
     </section>
+  </div>
+
+  <!-- Calendario de plazos: solo las tareas pendientes con plazo -->
+  <section class="calendario oculto" id="cal" aria-label="Calendario de plazos">
+    <div class="cal-barra">
+      <button type="button" class="cal-nav-btn" data-mes="-1" aria-label="Mes anterior">‹</button>
+      <span class="cal-titulo" id="cal-titulo" aria-live="polite"></span>
+      <button type="button" class="cal-nav-btn" data-mes="1" aria-label="Mes siguiente">›</button>
+      <button type="button" class="btn-peq" id="cal-hoy" data-mes="0">Hoy</button>
+      <span class="meta cal-cuenta" id="cal-cuenta"></span>
+    </div>
+    <div class="mcal" id="mcal"></div>
+    <div class="leyenda">
+      <span><i class="l-venc"></i>Vencida</span><span><i class="l-pronto"></i>Hoy o mañana</span><span><i class="l-normal"></i>Con plazo</span>
+      <span class="solo-escritorio">Pulsa un día para apuntar una tarea con ese plazo. Arrastra una tarea a otro día para cambiarle el plazo.</span>
+      <span class="solo-movil">Pulsa un día para ver sus tareas.</span>
+    </div>
+    <div class="mlista" id="mlista"></div>
+  </section>
+
+  <div id="modal" class="modal oculto" role="dialog" aria-modal="true" aria-label="Tarea">
+    <div class="modal-caja" id="modal-caja"></div>
   </div>
 
   <div class="toast oculto" id="toast" role="status" aria-live="polite">
@@ -264,6 +356,10 @@ const CLAVE_TOKEN = 'amal_token_tareas';
 const CLAVES_TOKEN_COMUNES = ['amal_token_obra', 'amal_token_materiales', 'amal_token_reuniones'];
 const CLAVE_OBRA = 'amal_tareas_obra';          // último filtro de obra
 const CLAVE_BORRADOR = 'amal_tareas_borrador';  // lo que se está apuntando (por si se corta la conexión o se cierra)
+const CLAVE_VISTA = 'amal_tareas_vista';        // lista o calendario
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const DIAS_CORTOS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const LADO_MAX_FOTO = 1600;
 const MAX_FOTOS_DE_UNA_VEZ = 10;
 const TODAS = 'Todas';
@@ -300,6 +396,11 @@ const DESL = {};                                // foto a la vista en el desliza
 const CERRADAS_ABIERTAS = new Set();            // «Hechas» / «Archivadas» desplegadas
 const FOTOS_NUEVA = [];                         // { file, url (vista previa), subida (url de Drive) }
 let FOTO_DESTINO = null;                        // 'nueva' o el id de la tarea a la que se añaden
+let VISTA = leerLocal(CLAVE_VISTA) === 'cal' ? 'cal' : 'lista';
+let CAL_MES = '';                               // mes a la vista en el calendario (aaaa-mm)
+let CAL_DIA = '';                               // día elegido en el calendario del móvil
+let ARRASTRE = null;                            // tarea que se está arrastrando a otro día
+let CARGADO = false;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -386,8 +487,9 @@ async function cargar() {
   if (!r.ok) { $('cargando').textContent = textoError(r); $('cargando').classList.remove('oculto'); enviarAltura(); return false; }
   D = { hoy: r.hoy, obras: r.obras, tareas: r.tareas, fotos: r.fotos };
   if (ABIERTA && !porId(ABIERTA)) ABIERTA = null;
+  if (!CAL_MES) CAL_MES = r.hoy.slice(0, 7);
+  CARGADO = true;
   $('cargando').classList.add('oculto');
-  $('cols').classList.remove('oculto');
   pintar();
   return true;
 }
@@ -428,12 +530,153 @@ const ordenCerradas = (a, b) => String(b.fecha_cierre).localeCompare(String(a.fe
 // ─── PINTAR ─────────────────────────────────────────────────────────
 function pintar() {
   pintarFiltros();
-  ['Tarea', 'Nota'].forEach(pintarColumna);
-  $('col-Tarea').classList.toggle('fuera', COL !== 'Tarea');
-  $('col-Nota').classList.toggle('fuera', COL !== 'Nota');
-  document.querySelectorAll('#f-col [data-col]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.col === COL)));
+  const enCal = VISTA === 'cal';
+  document.querySelectorAll('#f-vista [data-vista]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === VISTA)));
+  $('cols').classList.toggle('oculto', !CARGADO || enCal);
+  $('cal').classList.toggle('oculto', !CARGADO || !enCal);
+  $('f-col').classList.toggle('oculto', enCal);
+  if (enCal) {
+    // Solo una vista pintada a la vez: la tarjeta abierta no se repite (ni sus campos)
+    $('lista-Tarea').innerHTML = ''; $('lista-Nota').innerHTML = '';
+    if (CARGADO) pintarCalendario();
+  } else {
+    $('mcal').innerHTML = ''; $('mlista').innerHTML = '';
+    ['Tarea', 'Nota'].forEach(pintarColumna);
+    $('col-Tarea').classList.toggle('fuera', COL !== 'Tarea');
+    $('col-Nota').classList.toggle('fuera', COL !== 'Nota');
+    document.querySelectorAll('#f-col [data-col]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.col === COL)));
+  }
+  pintarModal();
   enviarAltura();
 }
+
+// ─── CALENDARIO ─────────────────────────────────────────────────────
+// Solo las tareas pendientes con plazo, en el día de su plazo. En el ordenador, cada día con sus tareas
+// (pulsar un día = apuntar con ese plazo; arrastrar = cambiar el plazo). En el móvil, puntos por día y,
+// debajo, las tareas del mes o del día elegido.
+const sumarMes = (mes, n) => { const [y, m] = mes.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
+const estrecho = () => window.matchMedia('(max-width: 899px)').matches;
+function fechaLarga(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return DIAS_LARGOS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] + ' ' + d + ' de ' + MESES[m - 1];
+}
+function tareasDelMes() {
+  const q = norm(BUSCAR.trim());
+  return D.tareas.filter(t => t.tipo === 'Tarea' && !t.cerrada && t.plazo && t.plazo.slice(0, 7) === CAL_MES && enFiltro(t) && (!q || norm(t.texto).indexOf(q) !== -1))
+    .sort((a, b) => String(a.creado).localeCompare(String(b.creado)) || numId(a.id) - numId(b.id));
+}
+function claseChip(t) { const pl = plazoDe(t); return pl && pl.vencida ? 'vencida' : pl && pl.clase === 'pronto' ? 'pronto' : ''; }
+
+function pintarCalendario() {
+  const [y, m] = CAL_MES.split('-').map(Number);
+  $('cal-titulo').textContent = MESES[m - 1] + ' ' + y;
+  $('cal-hoy').disabled = CAL_MES === D.hoy.slice(0, 7);
+  if (CAL_DIA && CAL_DIA.slice(0, 7) !== CAL_MES) CAL_DIA = '';
+  const delMes = tareasDelMes();
+  $('cal-cuenta').textContent = delMes.length ? plural(delMes.length, 'tarea con plazo', 'tareas con plazo') : '';
+  const porDia = {};
+  delMes.forEach(t => { (porDia[t.plazo] = porDia[t.plazo] || []).push(t); });
+  const dias = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const primero = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;   // lunes = 0
+  let h = DIAS_CORTOS.map(d => `<div class="mcal-h">${d}</div>`).join('');
+  for (let i = 0; i < primero; i++) h += '<div class="mcal-d fuera"></div>';
+  for (let d = 1; d <= dias; d++) {
+    const iso = CAL_MES + '-' + String(d).padStart(2, '0');
+    const lista = porDia[iso] || [];
+    const cls = ['mcal-d', (primero + d - 1) % 7 >= 5 ? 'we' : '', iso === D.hoy ? 'hoy' : '', iso === CAL_DIA ? 'elegido' : ''].filter(Boolean).join(' ');
+    const etiqueta = fechaLarga(iso) + (lista.length ? ', ' + plural(lista.length, 'tarea', 'tareas') : ', sin tareas');
+    h += `<div class="${cls}" data-dia="${iso}" role="button" tabindex="0" aria-label="${esc(etiqueta)}">` +
+      `<span class="mcal-n">${d}</span>` +
+      lista.map(t => `<button type="button" class="tchip ${claseChip(t)}" data-tarea="${esc(t.id)}" draggable="true" title="${esc(t.obra + ' · ' + t.texto)}"><span>${FILTRO === TODAS ? `<b>${esc(t.obra)}</b>` : ''}${esc(t.texto)}</span></button>`).join('') +
+      (lista.length ? `<span class="puntos">${lista.map(t => `<i class="punto ${claseChip(t)}"></i>`).join('')}</span>` : '') +
+      '</div>';
+  }
+  const resto = (7 - (primero + dias) % 7) % 7;
+  for (let i = 0; i < resto; i++) h += '<div class="mcal-d fuera"></div>';
+  $('mcal').innerHTML = h;
+  pintarListaMes(porDia);
+}
+
+// Móvil, debajo de la cuadrícula: las tareas del mes por días, o las del día elegido (con «+ Apuntar»)
+function pintarListaMes(porDia) {
+  const item = (t) => `<button type="button" class="mitem${claseChip(t) === 'vencida' ? ' vencida' : ''}" data-tarea="${esc(t.id)}">` +
+    (FILTRO === TODAS ? `<span class="marca obra">${esc(t.obra)}</span>` : '') + `<span class="mtexto">${esc(t.texto)}</span>` +
+    (fotosDe(t.id).length ? `<span class="marca">${ICONO_CAMARA}${fotosDe(t.id).length}</span>` : '') + '</button>';
+  if (CAL_DIA) {
+    const lista = porDia[CAL_DIA] || [];
+    $('mlista').innerHTML = `<h3 class="mdia-tit"><span>${esc(fechaLarga(CAL_DIA))}</span><button type="button" class="btn-peq" data-apuntar-dia="${CAL_DIA}">+ Apuntar</button></h3>` +
+      (lista.length ? lista.map(item).join('') : '<div class="mvacio">Ese día no hay tareas con plazo.</div>');
+    return;
+  }
+  const dias = Object.keys(porDia).sort();
+  const [y, m] = CAL_MES.split('-').map(Number);
+  $('mlista').innerHTML = dias.length ? dias.map(d => `<h3 class="mdia-tit"><span>${esc(fechaLarga(d))}</span></h3>` + porDia[d].map(item).join('')).join('')
+    : `<div class="mvacio">Sin tareas con plazo en ${MESES[m - 1]}${y !== Number(D.hoy.slice(0, 4)) ? ' de ' + y : ''}.</div>`;
+}
+
+// Pulsar un día (ordenador) o «+ Apuntar» (móvil): la tarea nueva, con ese plazo
+function apuntarEnDia(iso) {
+  ponerTipoNueva('Tarea');
+  $('n-plazo').value = iso;
+  if (FILTRO !== TODAS) $('n-obra').value = FILTRO;
+  guardarBorrador();
+  const f = $('f-nueva');
+  if (f.scrollIntoView) f.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  $('n-texto').focus({ preventScroll: true });
+}
+
+// Arrastrar a otro día: cambia el plazo (se ve al momento; si no se guarda, vuelve)
+async function moverPlazo(id, dia) {
+  const t = porId(id);
+  if (!t || t.plazo === dia) return;
+  const antes = t.plazo;
+  t.plazo = dia;
+  pintar();
+  const r = await api('editar', { id, cambios: { plazo: dia } });
+  if (!r.ok) { t.plazo = antes; pintar(); avisoError(textoError(r)); return; }
+  await cargar();
+}
+$('mcal').addEventListener('dragstart', (e) => {
+  const c = e.target.closest && e.target.closest('.tchip');
+  if (!c) return;
+  ARRASTRE = c.dataset.tarea;
+  e.dataTransfer.setData('text/plain', ARRASTRE);
+  e.dataTransfer.effectAllowed = 'move';
+  c.classList.add('arrastrando');
+});
+$('mcal').addEventListener('dragend', () => {
+  ARRASTRE = null;
+  document.querySelectorAll('#mcal .arrastrando, #mcal .destino').forEach(x => x.classList.remove('arrastrando', 'destino'));
+});
+$('mcal').addEventListener('dragover', (e) => {
+  const d = e.target.closest && e.target.closest('.mcal-d[data-dia]');
+  if (!d || !ARRASTRE) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  document.querySelectorAll('#mcal .destino').forEach(x => { if (x !== d) x.classList.remove('destino'); });
+  d.classList.add('destino');
+});
+$('mcal').addEventListener('drop', (e) => {
+  const d = e.target.closest && e.target.closest('.mcal-d[data-dia]');
+  if (!d || !ARRASTRE) return;
+  e.preventDefault();
+  const id = ARRASTRE;
+  ARRASTRE = null;
+  moverPlazo(id, d.dataset.dia);
+});
+
+// La tarea abierta desde el calendario va en una ventana, con la misma tarjeta que en la lista
+function pintarModal() {
+  const t = VISTA === 'cal' && ABIERTA ? porId(ABIERTA) : null;
+  const estaba = !$('modal').classList.contains('oculto');
+  $('modal').classList.toggle('oculto', !t);
+  document.body.style.overflow = t ? 'hidden' : '';
+  if (!t) { $('modal-caja').innerHTML = ''; return; }
+  $('modal-caja').innerHTML = `<div class="modal-cab"><span class="etq">${esc(t.tipo === 'Tarea' ? 'Tarea' : 'A tener en cuenta')}</span>` +
+    `<button type="button" class="modal-cerrar" data-accion="cerrar-modal" aria-label="Cerrar">×</button></div>` + tarjeta(t);
+  if (!estaba) $('modal-caja').querySelector('.modal-cerrar').focus();
+}
+function cerrarModal() { ABIERTA = null; pintar(); }
 
 function pintarFiltros() {
   const abiertasDe = (o) => D.tareas.filter(t => abiertaT(t) && (o === TODAS || t.obra === o)).length;
@@ -579,7 +822,8 @@ $('f-nueva').addEventListener('submit', async (e) => {
   const subida = await subirFotos(FOTOS_NUEVA, btn);
   if (!subida.ok) { btn.disabled = false; btn.textContent = 'Guardar'; err.textContent = textoError(subida); pintarFotosNueva(); return; }
   btn.textContent = 'Guardando…';
-  const r = await api('crear', { tipo: TIPO_NUEVA, obra: $('n-obra').value, texto, plazo: TIPO_NUEVA === 'Tarea' ? $('n-plazo').value : '', fotos: subida.urls });
+  const plazoNuevo = TIPO_NUEVA === 'Tarea' ? $('n-plazo').value : '';
+  const r = await api('crear', { tipo: TIPO_NUEVA, obra: $('n-obra').value, texto, plazo: plazoNuevo, fotos: subida.urls });
   btn.disabled = false; btn.textContent = 'Guardar';
   if (!r.ok) { err.textContent = textoError(r); return; }
   $('n-texto').value = '';
@@ -591,6 +835,8 @@ $('f-nueva').addEventListener('submit', async (e) => {
   COL = TIPO_NUEVA;
   BUSCAR = ''; $('f-buscar').value = '';
   if (FILTRO !== TODAS && FILTRO !== $('n-obra').value) { FILTRO = TODAS; guardarLocal(CLAVE_OBRA, FILTRO); }
+  // En el calendario, al mes (y, en el móvil, al día) de su plazo
+  if (plazoNuevo) { CAL_MES = plazoNuevo.slice(0, 7); if (CAL_DIA) CAL_DIA = plazoNuevo; }
   await cargar();
   $('n-texto').focus();
 });
@@ -740,6 +986,21 @@ async function accionTarjeta(accion, id, el) {
 
 // ─── EVENTOS ────────────────────────────────────────────────────────
 $('app').addEventListener('click', async (e) => {
+  if (e.target.id === 'modal') { cerrarModal(); return; }   // pulsar fuera de la ventana la cierra
+  const vista = e.target.closest('[data-vista]');
+  if (vista) { VISTA = vista.dataset.vista; guardarLocal(CLAVE_VISTA, VISTA); ABIERTA = null; pintar(); return; }
+  const mes = e.target.closest('[data-mes]');
+  if (mes) { CAL_MES = Number(mes.dataset.mes) ? sumarMes(CAL_MES, Number(mes.dataset.mes)) : D.hoy.slice(0, 7); CAL_DIA = ''; pintar(); return; }
+  const tareaCal = e.target.closest('#cal [data-tarea]');
+  if (tareaCal) { ABIERTA = tareaCal.dataset.tarea; pintar(); return; }
+  const apuntar = e.target.closest('[data-apuntar-dia]');
+  if (apuntar) { apuntarEnDia(apuntar.dataset.apuntarDia); return; }
+  const dia = e.target.closest('#mcal [data-dia]');
+  if (dia) {
+    if (estrecho()) { CAL_DIA = CAL_DIA === dia.dataset.dia ? '' : dia.dataset.dia; pintar(); }
+    else apuntarEnDia(dia.dataset.dia);
+    return;
+  }
   const obra = e.target.closest('[data-obra]');
   if (obra) {
     FILTRO = obra.dataset.obra;
@@ -767,13 +1028,14 @@ $('app').addEventListener('click', async (e) => {
     if (a === 'quitar-nueva') { const f = FOTOS_NUEVA.splice(Number(btn.dataset.i), 1)[0]; if (f) URL.revokeObjectURL(f.url); pintarFotosNueva(); return; }
     if (a === 'abrir') { abrir(btn.dataset.id); return; }
     if (a === 'foto-mover') { moverFoto(btn.dataset.id, Number(btn.dataset.paso), Number(btn.dataset.paso) < 0 ? 'ant' : 'sig'); return; }
+    if (a === 'cerrar-modal') { cerrarModal(); return; }
     btn.disabled = true;
     try { await accionTarjeta(a, btn.dataset.id, btn); } finally { if (btn.isConnected) btn.disabled = false; }
     return;
   }
   // Pulsar en la tarjeta (fuera de campos, enlaces y botones) la abre o la cierra
   const tj = e.target.closest('.tj');
-  if (tj && !e.target.closest('form, a, button, input, label, select, textarea, .desl')) abrir(tj.dataset.id);
+  if (tj && !e.target.closest('form, a, button, input, label, select, textarea, .desl, .modal')) abrir(tj.dataset.id);
 });
 
 $('app').addEventListener('change', (e) => {
@@ -792,7 +1054,15 @@ $('app').addEventListener('keydown', (e) => {
   // Ctrl + Intro guarda también al editar; Esc cierra la tarjeta; flechas, en el deslizante
   const form = e.target.closest('.tj-form');
   if (form && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); guardarEdicion(form); return; }
-  if (e.key === 'Escape' && ABIERTA && e.target.closest('.tj')) { ABIERTA = null; pintar(); return; }
+  if (e.key === 'Escape' && ABIERTA && (e.target.closest('.tj') || e.target.closest('.modal'))) { ABIERTA = null; pintar(); return; }
+  // Un día del calendario con el teclado: Intro o espacio, como pulsarlo
+  const diaT = e.target.matches && e.target.matches('#mcal [data-dia]') ? e.target : null;
+  if (diaT && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    if (estrecho()) { CAL_DIA = CAL_DIA === diaT.dataset.dia ? '' : diaT.dataset.dia; pintar(); const n = document.querySelector(`#mcal [data-dia="${diaT.dataset.dia}"]`); if (n) n.focus(); }
+    else apuntarEnDia(diaT.dataset.dia);
+    return;
+  }
   const desl = e.target.closest('.desl');
   if (desl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); moverFoto(desl.dataset.desl, e.key === 'ArrowLeft' ? -1 : 1, e.key === 'ArrowLeft' ? 'ant' : 'sig'); }
 });
