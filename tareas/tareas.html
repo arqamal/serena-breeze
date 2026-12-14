@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tareas">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Tareas — AMAL</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500&family=Roboto:ital,wght@0,300;0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --white: #FFFFFF; --off-white: #F7F6F4; --border: #E0DDD8; --slate: #6B7280;
+    --text: #2A2520; --black: #111111;
+    --rojo: #B00020; --rojo-fondo: #FFF5F5; --rojo-texto: #7A0016;
+    --naranja-fondo: #FDE7D3; --naranja-borde: #F2B98A; --naranja-texto: #7C2D00;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scrollbar-gutter: stable; }
+  body { font-family: 'Roboto', sans-serif; background: var(--white); color: var(--text); font-size: 15px; -webkit-text-size-adjust: 100%; }
+  button, input, select, textarea { font-family: inherit; }
+  .oculto { display: none !important; }
+  .oculto-visual { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .app { max-width: 1120px; margin: 0 auto; padding: 0 0 64px; }
+
+  /* Cabecera */
+  .cab { padding: 20px 20px 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .eyebrow { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: var(--slate); }
+  h1 { font-family: 'Oswald', sans-serif; font-weight: 400; font-size: 28px; letter-spacing: 1px; text-transform: uppercase; color: var(--black); margin-top: 4px; }
+  .quien { font-size: 12px; color: var(--slate); text-align: right; line-height: 1.5; }
+  .quien button { background: none; border: none; color: var(--slate); text-decoration: underline; font-size: 12px; cursor: pointer; min-height: 32px; }
+
+  /* Controles comunes */
+  .etq { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); }
+  .campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .ctrl { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); background: var(--white); font-size: 16px; color: var(--black); border-radius: 0; width: 100%; }
+  select.ctrl { -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236B7280' stroke-width='1.5' fill='none'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+  textarea.ctrl { padding: 10px 12px; min-height: 72px; resize: vertical; line-height: 1.5; }
+  .ctrl:focus { outline: 2px solid var(--black); outline-offset: -1px; }
+  .btn-negro { min-height: 44px; padding: 0 20px; border: 1px solid var(--black); background: var(--black); color: var(--white); font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
+  .btn-negro:disabled { opacity: .55; cursor: default; }
+  .btn-peq { min-height: 40px; padding: 0 14px; border: 1px solid var(--black); background: var(--white); color: var(--black); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-peq.negro { background: var(--black); color: var(--white); }
+  .btn-peq:disabled { opacity: .55; cursor: default; }
+  .btn-texto { background: none; border: none; color: var(--slate); text-decoration: underline; text-underline-offset: 2px; font-size: 13px; cursor: pointer; min-height: 36px; padding: 0; }
+  .btn-texto.rojo { color: var(--rojo); }
+  .btn-foto { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px dashed var(--slate); background: var(--white); color: var(--text); font-size: 14px; cursor: pointer; }
+  .btn-foto svg, .marca svg { flex-shrink: 0; }
+  .error { font-size: 13px; color: var(--rojo); line-height: 1.5; }
+  .error:empty { display: none; }
+  .meta { font-size: 12px; color: var(--slate); line-height: 1.5; }
+  .seg { display: flex; border: 1px solid var(--border); }
+  .seg button { flex: 1 1 auto; min-height: 44px; padding: 0 16px; border: none; background: var(--white); color: var(--text); cursor: pointer; font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { background: var(--black); color: var(--white); }
+  .seg .n { opacity: .7; margin-left: 4px; }
+
+  /* Apuntar */
+  .nueva { margin: 4px 20px 20px; padding: 16px; border: 1px solid var(--black); display: flex; flex-direction: column; gap: 12px; }
+  .nueva .seg { align-self: flex-start; }
+  .nueva-fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .nueva-fila .campo { flex: 0 1 180px; }
+  .nueva-botones-foto { display: flex; gap: 8px; }
+  .nueva-fila .btn-negro { margin-left: auto; min-width: 140px; }
+  .atajo { font-size: 11px; color: var(--slate); align-self: flex-end; line-height: 44px; }
+  .fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+  .fotos:empty { display: none; }
+  .foto { position: relative; aspect-ratio: 1; background: var(--off-white); border: 1px solid var(--border); overflow: hidden; }
+  .foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .foto button { position: absolute; top: 0; right: 0; width: 28px; height: 28px; border: none; background: rgba(17,17,17,.75); color: #fff; font-size: 16px; cursor: pointer; }
+  .foto.subida::after { content: '✓'; position: absolute; left: 4px; bottom: 2px; color: #fff; font-size: 12px; text-shadow: 0 0 3px #000; }
+
+  /* Filtros */
+  .filtros { margin: 0 20px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .obras { display: flex; flex-wrap: wrap; gap: 4px; }
+  .obras button { min-height: 40px; padding: 0 12px; border: 1px solid var(--border); background: var(--white); color: var(--text); cursor: pointer; font-family: 'Oswald', sans-serif; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; white-space: nowrap; }
+  .obras button[aria-pressed="true"] { background: var(--black); border-color: var(--black); color: var(--white); }
+  .obras .n { opacity: .65; margin-left: 5px; font-size: 12px; }
+  .filtros input[type="search"] { flex: 0 1 220px; min-height: 40px; font-size: 14px; }
+  .vista-movil { margin: 0 20px 14px; display: none; }
+
+  /* Columnas */
+  .columnas { margin: 0 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .columna { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .columna h2 { font-family: 'Oswald', sans-serif; font-weight: 400; font-size: 17px; letter-spacing: 2px; text-transform: uppercase; color: var(--black); display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--black); }
+  .columna h2 .num { font-size: 22px; }
+  .lista { display: flex; flex-direction: column; gap: 10px; }
+  .vacio { padding: 16px; border: 1px dashed var(--border); font-size: 13px; color: var(--slate); line-height: 1.5; }
+  details.cerradas { margin-top: 6px; }
+  details.cerradas > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); }
+  details.cerradas > .lista { margin-top: 4px; }
+  @media (max-width: 899px) {
+    .vista-movil { display: flex; }
+    .columnas { grid-template-columns: minmax(0, 1fr); }
+    .columna.fuera { display: none; }
+    .columna h2 { display: none; }
+  }
+
+  /* Tarjetas */
+  .tj { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); background: var(--white); cursor: pointer; }
+  .tj:hover { border-color: var(--slate); }
+  .tj.abierta { border-color: var(--black); cursor: default; }
+  .tj.vencida { border-left: 3px solid var(--rojo); }
+  .tj.cerrada { background: var(--off-white); }
+  .tj.cerrada .tj-texto { color: var(--slate); }
+  .tj.cerrada.es-tarea .tj-texto { text-decoration: line-through; }
+  .tj-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; }
+  .tj-chk { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -4px 2px -4px -6px; cursor: pointer; }
+  .tj-chk input { width: 20px; height: 20px; accent-color: var(--black); cursor: pointer; }
+  .tj-texto { line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .tj.abierta .tj-texto { display: block; -webkit-line-clamp: unset; overflow: visible; }
+  .tj-toggle { margin-left: auto; min-width: 32px; min-height: 28px; border: 1px solid var(--border); background: var(--white); color: var(--slate); font-size: 12px; cursor: pointer; line-height: 1; }
+  .tj.abierta .tj-toggle { border-color: var(--black); color: var(--black); }
+  .marca { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 6px; background: var(--off-white); border: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+  .marca.obra { font-family: 'Oswald', sans-serif; letter-spacing: 1px; }
+  .etiqueta { display: inline-block; font-size: 11px; padding: 2px 6px; border: 1px solid var(--border); background: var(--white); white-space: nowrap; }
+  .etiqueta.vencido { background: var(--rojo); border-color: var(--rojo); color: var(--white); }
+  .etiqueta.pronto { background: var(--naranja-fondo); border-color: var(--naranja-borde); color: var(--naranja-texto); }
+  .tj-form { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; margin-top: 2px; border-top: 1px solid var(--border); cursor: default; }
+  .tj-form .ctrl { min-height: 40px; font-size: 15px; }
+  .tj-form textarea.ctrl { min-height: 90px; }
+  .dos-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tj-fotos-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tj-fotos-acc .btn-foto { min-height: 40px; font-size: 13px; }
+  .tj-botones { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+  .tj-botones [type="submit"] { margin-left: auto; }
+
+  /* Deslizante de fotos */
+  .desl { display: flex; flex-direction: column; gap: 6px; cursor: default; }
+  .desl-marco { position: relative; aspect-ratio: 4 / 3; background: var(--off-white); border: 1px solid var(--border); overflow: hidden; }
+  .desl-marco a { display: block; width: 100%; height: 100%; cursor: zoom-in; }
+  .desl-marco img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .desl-ant, .desl-sig { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 48px; border: none; background: rgba(17,17,17,.6); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+  .desl-ant { left: 0; }
+  .desl-sig { right: 0; }
+  .desl-ant:hover, .desl-sig:hover, .desl-ant:focus-visible, .desl-sig:focus-visible { background: rgba(17,17,17,.88); }
+  .desl figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--slate); }
+  .desl-n { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 500; }
+
+  /* Aviso con «Deshacer» */
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 14px;
+    max-width: calc(100vw - 32px); padding: 10px 10px 10px 18px; background: var(--black); color: var(--white); font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  .toast-btn { background: transparent; border: 1px solid var(--white); color: var(--white); font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; padding: 8px 14px; cursor: pointer; }
+  .toast-btn:hover, .toast-btn:focus-visible { background: var(--white); color: var(--black); }
+  .toast-btn:empty { display: none; }
+  .toast-cerrar { background: transparent; border: none; color: var(--white); font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; }
+  .cargando { margin: 20px; font-size: 13px; color: var(--slate); }
+
+  /* Login */
+  #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .login-box { width: 100%; max-width: 380px; padding: 40px 32px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 16px; }
+  .login-logo { font-family: 'Oswald', sans-serif; font-size: 18px; letter-spacing: 3px; text-transform: uppercase; color: var(--black); }
+  .login-sub { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); margin-bottom: 16px; }
+  .login-box .btn-negro { min-height: 52px; }
+
+  @media (max-width: 599px) {
+    .cab { padding: 16px 16px 10px; }
+    .nueva, .filtros, .vista-movil, .columnas { margin-left: 12px; margin-right: 12px; }
+    .nueva { padding: 12px; }
+    .nueva-fila .campo { flex: 1 1 140px; }
+    .nueva-botones-foto { flex: 1 1 100%; }
+    .nueva-botones-foto .btn-foto { flex: 1 1 0; }
+    .nueva-fila .btn-negro { flex: 1 1 100%; margin-left: 0; min-height: 48px; }
+    .atajo { display: none; }
+    .filtros input[type="search"] { flex: 1 1 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div id="login" class="oculto">
+  <form class="login-box" id="form-login" novalidate>
+    <div>
+      <div class="login-logo">AMAL</div>
+      <div class="login-sub">Tareas · Uso interno</div>
+    </div>
+    <div class="campo">
+      <label class="etq" for="l-usuario">Usuario</label>
+      <input class="ctrl" id="l-usuario" autocomplete="username" autocapitalize="none" required>
+    </div>
+    <div class="campo">
+      <label class="etq" for="l-pass">Contraseña</label>
+      <input class="ctrl" id="l-pass" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn-negro" id="l-btn" type="submit">Acceder →</button>
+    <div class="error" id="l-error" role="alert"></div>
+  </form>
+</div>
+
+<div id="app" class="app oculto">
+  <header class="cab">
+    <div>
+      <div class="eyebrow">AMAL · Uso interno</div>
+      <h1>Tareas</h1>
+    </div>
+    <div class="quien"><span id="quien"></span><br><button type="button" id="actualizar">Actualizar</button> <button type="button" id="salir">Cerrar sesión</button></div>
+  </header>
+
+  <!-- Apuntar algo nuevo: lo más rápido posible -->
+  <form id="f-nueva" class="nueva" novalidate>
+    <div class="seg" role="group" aria-label="Qué apuntas" id="n-tipo">
+      <button type="button" data-tipo="Tarea" aria-pressed="true">Tarea</button>
+      <button type="button" data-tipo="Nota" aria-pressed="false">A tener en cuenta</button>
+    </div>
+    <label class="oculto-visual" for="n-texto">Texto</label>
+    <textarea id="n-texto" class="ctrl" rows="2" maxlength="4000" placeholder="Qué hay que hacer…"></textarea>
+    <div class="nueva-fila">
+      <div class="campo"><label class="etq" for="n-obra">Obra</label><select id="n-obra" class="ctrl"></select></div>
+      <div class="campo" id="n-plazo-campo"><label class="etq" for="n-plazo">Plazo (opcional)</label><input type="date" id="n-plazo" class="ctrl"></div>
+      <div class="nueva-botones-foto">
+        <button type="button" class="btn-foto" data-accion="camara" data-dest="nueva"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="4"/></svg>Cámara</button>
+        <button type="button" class="btn-foto" data-accion="galeria" data-dest="nueva">Galería</button>
+      </div>
+      <span class="atajo">Ctrl + Intro para guardar</span>
+      <button type="submit" class="btn-negro" id="n-guardar">Guardar</button>
+    </div>
+    <div class="fotos" id="n-fotos"></div>
+    <div class="error" id="n-error" role="alert"></div>
+  </form>
+
+  <div class="filtros">
+    <div class="obras" role="group" aria-label="Obra" id="f-obras"></div>
+    <input type="search" class="ctrl" id="f-buscar" placeholder="Buscar" aria-label="Buscar en el texto">
+  </div>
+  <div class="seg vista-movil" role="group" aria-label="Columna" id="f-col">
+    <button type="button" data-col="Tarea" aria-pressed="true">Pendientes<span class="n" id="n-col-Tarea"></span></button>
+    <button type="button" data-col="Nota" aria-pressed="false">A tener en cuenta<span class="n" id="n-col-Nota"></span></button>
+  </div>
+
+  <div class="cargando" id="cargando">Cargando…</div>
+  <div class="columnas oculto" id="cols">
+    <section class="columna" id="col-Tarea" aria-labelledby="h-Tarea">
+      <h2 id="h-Tarea">Pendientes <span class="num" id="num-Tarea"></span></h2>
+      <div id="lista-Tarea"></div>
+    </section>
+    <section class="columna" id="col-Nota" aria-labelledby="h-Nota">
+      <h2 id="h-Nota">A tener en cuenta <span class="num" id="num-Nota"></span></h2>
+      <div id="lista-Nota"></div>
+    </section>
+  </div>
+
+  <div class="toast oculto" id="toast" role="status" aria-live="polite">
+    <span id="toast-texto"></span>
+    <button type="button" class="toast-btn" id="toast-btn"></button>
+    <button type="button" class="toast-cerrar" id="toast-cerrar" aria-label="Cerrar el aviso">×</button>
+  </div>
+
+  <!-- Cámara: capture abre la cámara directamente. Galería: varias a la vez.
+       Van separadas porque Android, con "multiple", solo ofrece la galería. -->
+  <input type="file" id="input-camara" accept="image/*" capture="environment" class="oculto">
+  <input type="file" id="input-galeria" accept="image/*" multiple class="oculto">
+</div>
+
+<script>
+// ─── CONFIGURACIÓN ──────────────────────────────────────────────────
+const API_URL = 'https://tareas-worker.arquitectura-90b.workers.dev';
+const CLAVE_TOKEN = 'amal_token_tareas';
+// Login común: si ya hay sesión en otra herramienta (mismo TOKEN_SECRET), se aprovecha.
+// El Worker comprueba igualmente acceso_tareas.
+const CLAVES_TOKEN_COMUNES = ['amal_token_obra', 'amal_token_materiales', 'amal_token_reuniones'];
+const CLAVE_OBRA = 'amal_tareas_obra';          // último filtro de obra
+const CLAVE_BORRADOR = 'amal_tareas_borrador';  // lo que se está apuntando (por si se corta la conexión o se cierra)
+const LADO_MAX_FOTO = 1600;
+const MAX_FOTOS_DE_UNA_VEZ = 10;
+const TODAS = 'Todas';
+
+const MENSAJES = {
+  credenciales: 'Usuario o contraseña incorrectos.',
+  sin_acceso: 'Tu usuario no tiene acceso a Tareas (casilla acceso_tareas de _usuarios).',
+  tipo_invalido: 'Elige si es una tarea o algo a tener en cuenta.',
+  obra_invalida: 'Elige la obra de la lista.',
+  falta_texto: 'Escribe algo.',
+  texto_largo: 'El texto es demasiado largo (4.000 caracteres como mucho).',
+  fecha_invalida: 'Revisa la fecha del plazo.',
+  fotos_invalidas: 'Alguna foto no se ha subido bien. Vuelve a intentarlo.',
+  formato_invalido: 'Ese formato de foto no se admite.',
+  archivo_grande: 'Una foto es demasiado grande.',
+  falta_archivo: 'No se ha podido leer la foto.',
+  sin_unidad: 'La Sheet de Tareas tiene que estar en una unidad compartida para poder guardar fotos.',
+  no_encontrado: 'Ya no existe. Pulsa «Actualizar».',
+  sin_cambios: 'No hay nada que cambiar.',
+  conflicto: 'No se puede deshacer: se ha cambiado después.',
+  ya_deshecho: 'Eso ya está deshecho.',
+  demasiado_antiguo: 'Solo se puede deshacer lo de los últimos 30 días.'
+};
+
+// ─── ESTADO ─────────────────────────────────────────────────────────
+let S = null;                                   // sesión
+let D = { hoy: '', obras: [], tareas: [], fotos: [] };
+let FILTRO = leerLocal(CLAVE_OBRA) || TODAS;
+let BUSCAR = '';
+let COL = 'Tarea';                              // columna a la vista en el móvil
+let TIPO_NUEVA = 'Tarea';
+let ABIERTA = null;                             // tarjeta desplegada
+const DESL = {};                                // foto a la vista en el deslizante de cada tarjeta
+const CERRADAS_ABIERTAS = new Set();            // «Hechas» / «Archivadas» desplegadas
+const FOTOS_NUEVA = [];                         // { file, url (vista previa), subida (url de Drive) }
+let FOTO_DESTINO = null;                        // 'nueva' o el id de la tarea a la que se añaden
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
+const attr = (v) => String(v).replace(/["\\]/g, '\\$&');   // valor para un selector [data-id="…"]
+const textoError = (r) => r.motivo === 'red' ? r.detalle
+  : MENSAJES[r.motivo] || ('No se ha podido guardar (' + (r.motivo || 'error') + (r.detalle ? ': ' + r.detalle : '') + ').');
+function leerLocal(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function guardarLocal(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
+
+const ICONO_CAMARA = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="4"/></svg>';
+
+// ─── API ────────────────────────────────────────────────────────────
+// Sin cabecera Content-Type: el navegador lo manda como texto y no hace preflight.
+async function api(accion, extra) {
+  const cuerpo = Object.assign({ accion }, extra || {});
+  if (accion !== 'login') cuerpo.token = S && S.token;
+  let r;
+  try {
+    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(cuerpo) });
+    r = await res.json();
+  } catch (e) {
+    return { ok: false, motivo: 'red', detalle: 'Sin conexión con el servidor. Comprueba la cobertura y vuelve a intentarlo.' };
+  }
+  if (r && r.ok && r.lote) avisoDeshacer(accion, r);
+  if (!r.ok && accion !== 'login' && (r.motivo === 'token_invalido' || r.motivo === 'sin_acceso')) {
+    guardarLocal(CLAVE_TOKEN, null);
+    alert(r.motivo === 'token_invalido' ? 'La sesión ha caducado. Vuelve a entrar.' : MENSAJES.sin_acceso);
+    location.reload();
+  }
+  return r;
+}
+
+// ─── LOGIN ──────────────────────────────────────────────────────────
+async function arrancar() {
+  for (const clave of [CLAVE_TOKEN].concat(CLAVES_TOKEN_COMUNES)) {
+    const t = leerLocal(clave);
+    if (!t) continue;
+    const r = await api('login', { herramienta: 'tareas', token: t });
+    if (r.ok) { entrar(r); return; }
+    if (clave === CLAVE_TOKEN) guardarLocal(CLAVE_TOKEN, null);
+  }
+  $('login').classList.remove('oculto');
+  $('l-usuario').focus();
+  enviarAltura();
+}
+
+$('form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('l-btn'), err = $('l-error');
+  err.textContent = '';
+  const usuario = $('l-usuario').value.trim(), pass = $('l-pass').value;
+  if (!usuario || !pass) { err.textContent = 'Escribe usuario y contraseña.'; return; }
+  btn.disabled = true; btn.textContent = 'Comprobando…';
+  const r = await api('login', { herramienta: 'tareas', usuario, pass });
+  btn.disabled = false; btn.textContent = 'Acceder →';
+  if (!r.ok) { err.textContent = r.motivo === 'red' ? r.detalle : (MENSAJES[r.motivo] || 'No se ha podido entrar (' + (r.detalle || r.motivo) + ').'); return; }
+  entrar(r);
+});
+
+$('salir').addEventListener('click', () => {
+  if (!confirm('¿Cerrar sesión?')) return;
+  guardarLocal(CLAVE_TOKEN, null);
+  location.reload();
+});
+$('actualizar').addEventListener('click', async () => { await cargar(); });
+
+async function entrar(r) {
+  S = r;
+  guardarLocal(CLAVE_TOKEN, r.token);
+  $('login').classList.add('oculto');
+  $('app').classList.remove('oculto');
+  $('quien').textContent = r.nombre;
+  D.obras = r.obras || [];
+  if (FILTRO !== TODAS && D.obras.indexOf(FILTRO) === -1) FILTRO = TODAS;
+  pintarObrasNueva();
+  restaurarBorrador();
+  await cargar();
+}
+
+async function cargar() {
+  const r = await api('datos');
+  if (!r.ok) { $('cargando').textContent = textoError(r); $('cargando').classList.remove('oculto'); enviarAltura(); return false; }
+  D = { hoy: r.hoy, obras: r.obras, tareas: r.tareas, fotos: r.fotos };
+  if (ABIERTA && !porId(ABIERTA)) ABIERTA = null;
+  $('cargando').classList.add('oculto');
+  $('cols').classList.remove('oculto');
+  pintar();
+  return true;
+}
+
+// ─── DATOS ──────────────────────────────────────────────────────────
+const porId = (id) => D.tareas.find(t => t.id === id);
+const numId = (id) => Number(String(id || '').replace(/\D/g, '')) || 0;
+const fotosDe = (id) => D.fotos.filter(f => f.id_tarea === id).sort((a, b) => numId(b.id) - numId(a.id));   // la última, primero
+const idDrive = (url) => (/\/file\/d\/([A-Za-z0-9_-]+)\//.exec(url || '') || [])[1] || '';
+const urlArchivo = (url) => idDrive(url) ? API_URL + '/archivo?id=' + idDrive(url) + '&t=' + encodeURIComponent(S.token) : '';
+const enFiltro = (t) => FILTRO === TODAS || t.obra === FILTRO;
+const abiertaT = (t) => !t.cerrada;
+
+function diasEntre(desde, hasta) {
+  const a = desde.split('-').map(Number), b = hasta.split('-').map(Number);
+  return Math.round((Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86400000);
+}
+function fechaDM(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  if (!m) return '';
+  return m[3] + '/' + m[2] + (D.hoy && m[1] !== D.hoy.slice(0, 4) ? '/' + m[1].slice(2) : '');
+}
+// Plazo de una tarea pendiente: vencido en rojo; hoy y mañana en naranja; el resto, la fecha
+function plazoDe(t) {
+  if (t.tipo !== 'Tarea' || t.cerrada || !t.plazo || !D.hoy) return null;
+  const d = diasEntre(D.hoy, t.plazo);
+  if (d < 0) return { clase: 'vencido', texto: 'Vencida · ' + fechaDM(t.plazo), vencida: true };
+  if (d === 0) return { clase: 'pronto', texto: 'Hoy' };
+  if (d === 1) return { clase: 'pronto', texto: 'Mañana' };
+  return { clase: '', texto: 'Plazo ' + fechaDM(t.plazo) };
+}
+// Pendientes: con plazo primero (el más cercano arriba), luego lo más nuevo. Notas: lo más nuevo arriba.
+// Hechas y archivadas: lo último cerrado arriba.
+const masNuevo = (a, b) => String(b.creado).localeCompare(String(a.creado)) || numId(b.id) - numId(a.id);
+const ordenPendientes = (a, b) => { const pa = a.plazo || '9999', pb = b.plazo || '9999'; return pa !== pb ? (pa < pb ? -1 : 1) : masNuevo(a, b); };
+const ordenCerradas = (a, b) => String(b.fecha_cierre).localeCompare(String(a.fecha_cierre)) || String(b.actualizado).localeCompare(String(a.actualizado));
+
+// ─── PINTAR ─────────────────────────────────────────────────────────
+function pintar() {
+  pintarFiltros();
+  ['Tarea', 'Nota'].forEach(pintarColumna);
+  $('col-Tarea').classList.toggle('fuera', COL !== 'Tarea');
+  $('col-Nota').classList.toggle('fuera', COL !== 'Nota');
+  document.querySelectorAll('#f-col [data-col]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.col === COL)));
+  enviarAltura();
+}
+
+function pintarFiltros() {
+  const abiertasDe = (o) => D.tareas.filter(t => abiertaT(t) && (o === TODAS || t.obra === o)).length;
+  $('f-obras').innerHTML = [TODAS].concat(D.obras).map(o => {
+    const n = abiertasDe(o);
+    return `<button type="button" data-obra="${esc(o)}" aria-pressed="${o === FILTRO}">${esc(o)}${n ? `<span class="n">${n}</span>` : ''}</button>`;
+  }).join('');
+}
+
+function pintarColumna(tipo) {
+  const q = norm(BUSCAR.trim());
+  const todas = D.tareas.filter(t => t.tipo === tipo && enFiltro(t) && (!q || norm(t.texto).indexOf(q) !== -1));
+  const vivas = todas.filter(abiertaT).sort(tipo === 'Tarea' ? ordenPendientes : masNuevo);
+  const cerradas = todas.filter(t => !abiertaT(t)).sort(ordenCerradas);
+  $('num-' + tipo).textContent = vivas.length;
+  $('n-col-' + tipo).textContent = vivas.length ? ' ' + vivas.length : '';
+  const dondeObra = FILTRO === TODAS ? '' : ' en ' + FILTRO;
+  const vacio = q ? 'Nada coincide con «' + esc(BUSCAR.trim()) + '»' + esc(dondeObra) + '.'
+    : tipo === 'Tarea' ? 'Nada pendiente' + esc(dondeObra) + '.' : 'Nada apuntado' + esc(dondeObra) + '.';
+  const nombreCerradas = tipo === 'Tarea' ? 'Hechas' : 'Archivadas';
+  $('lista-' + tipo).innerHTML =
+    `<div class="lista">${vivas.length ? vivas.map(tarjeta).join('') : `<div class="vacio">${vacio}</div>`}</div>` +
+    (cerradas.length ? `<details class="cerradas" data-cerradas="${tipo}"${CERRADAS_ABIERTAS.has(tipo) ? ' open' : ''}><summary>${nombreCerradas} · ${cerradas.length}</summary><div class="lista">${CERRADAS_ABIERTAS.has(tipo) ? cerradas.map(tarjeta).join('') : ''}</div></details>` : '');
+}
+
+function tarjeta(t) {
+  const abierta = ABIERTA === t.id;
+  const fotos = fotosDe(t.id);
+  const pl = plazoDe(t);
+  const id = esc(t.id);
+  const esTarea = t.tipo === 'Tarea';
+  const pie = t.cerrada ? (esTarea ? 'Hecha el ' : 'Archivada el ') + fechaDM(t.fecha_cierre) : 'Apuntada el ' + fechaDM(t.creado);
+  return `<article class="tj${esTarea ? ' es-tarea' : ''}${abierta ? ' abierta' : ''}${t.cerrada ? ' cerrada' : ''}${pl && pl.vencida ? ' vencida' : ''}" data-id="${id}">
+    <div class="tj-cab">
+      ${esTarea ? `<label class="tj-chk"><input type="checkbox" data-hecha="${id}"${t.cerrada ? ' checked' : ''} aria-label="${t.cerrada ? 'Hecha. Desmarcar para volver a pendientes' : 'Marcar como hecha'}"></label>` : ''}
+      ${FILTRO === TODAS ? `<span class="marca obra">${esc(t.obra)}</span>` : ''}
+      ${pl ? `<span class="etiqueta ${pl.clase}">${esc(pl.texto)}</span>` : ''}
+      ${fotos.length ? `<span class="marca" title="${plural(fotos.length, 'foto', 'fotos')}">${ICONO_CAMARA}${fotos.length}</span>` : ''}
+      <button type="button" class="tj-toggle" data-accion="abrir" data-id="${id}" aria-expanded="${abierta}" aria-label="${abierta ? 'Cerrar' : 'Abrir para editar'}">${abierta ? '▴' : '▾'}</button>
+    </div>
+    <div class="tj-texto">${esc(t.texto)}</div>
+    <div class="meta">${esc(pie)}</div>
+    ${abierta ? cuerpoAbierto(t, fotos) : ''}
+  </article>`;
+}
+
+function cuerpoAbierto(t, fotos) {
+  const id = esc(t.id);
+  const esTarea = t.tipo === 'Tarea';
+  const opciones = D.obras.concat(D.obras.indexOf(t.obra) === -1 ? [t.obra] : [])
+    .map(o => `<option${o === t.obra ? ' selected' : ''}>${esc(o)}</option>`).join('');
+  return `${fotos.length ? deslizante(t, fotos) : ''}
+    <form class="tj-form" data-id="${id}" novalidate>
+      <div class="campo"><label class="etq" for="e-texto-${id}">Texto</label><textarea class="ctrl" id="e-texto-${id}" name="texto" maxlength="4000">${esc(t.texto)}</textarea></div>
+      <div class="dos-campos">
+        <div class="campo"><label class="etq" for="e-obra-${id}">Obra</label><select class="ctrl" id="e-obra-${id}" name="obra">${opciones}</select></div>
+        ${esTarea ? `<div class="campo"><label class="etq" for="e-plazo-${id}">Plazo</label><input type="date" class="ctrl" id="e-plazo-${id}" name="plazo" value="${esc(t.plazo)}"></div>` : '<div></div>'}
+      </div>
+      <div class="tj-fotos-acc">
+        <button type="button" class="btn-foto" data-accion="camara" data-dest="${id}">${ICONO_CAMARA}Cámara</button>
+        <button type="button" class="btn-foto" data-accion="galeria" data-dest="${id}">Galería</button>
+        ${fotos.length ? `<button type="button" class="btn-texto" data-accion="quitar-foto" data-id="${id}">Quitar esta foto</button>` : ''}
+      </div>
+      <div class="error" role="alert"></div>
+      <div class="tj-botones">
+        <button type="button" class="btn-texto" data-accion="mover" data-id="${id}">${esTarea ? 'Pasar a «A tener en cuenta»' : 'Pasar a pendientes'}</button>
+        ${esTarea ? '' : `<button type="button" class="btn-texto" data-accion="archivar" data-id="${id}">${t.cerrada ? 'Recuperar' : 'Archivar'}</button>`}
+        <button type="button" class="btn-texto rojo" data-accion="borrar" data-id="${id}">Borrar</button>
+        <button type="submit" class="btn-peq negro">Guardar</button>
+      </div>
+    </form>`;
+}
+
+// Deslizante: una foto, flechas a los lados y «2/5»; al pulsar la foto, en grande en otra pestaña
+function deslizante(t, fotos) {
+  const n = fotos.length;
+  let i = DESL[t.id] || 0;
+  if (!(i >= 0 && i < n)) i = 0;
+  DESL[t.id] = i;
+  const src = urlArchivo(fotos[i].url);
+  const id = esc(t.id);
+  return `<figure class="desl" data-desl="${id}" role="group" aria-label="Fotos">
+    <div class="desl-marco">
+      <a href="${esc(src)}" target="_blank" rel="noopener" aria-label="Ver en grande la foto ${i + 1} de ${n}"><img src="${esc(src)}" alt="Foto ${i + 1} de ${n}"></a>
+      ${n > 1 ? `<button type="button" class="desl-ant" data-accion="foto-mover" data-id="${id}" data-paso="-1" aria-label="Foto anterior">‹</button><button type="button" class="desl-sig" data-accion="foto-mover" data-id="${id}" data-paso="1" aria-label="Foto siguiente">›</button>` : ''}
+    </div>
+    <figcaption><span class="desl-n">${i + 1}/${n}</span><span>${esc('Añadida el ' + fechaDM(fotos[i].creado))}</span></figcaption>
+  </figure>`;
+}
+function moverFoto(id, paso, foco) {
+  const fotos = fotosDe(id);
+  if (fotos.length < 2) return;
+  DESL[id] = ((DESL[id] || 0) + paso + fotos.length) % fotos.length;
+  const fig = document.querySelector(`.desl[data-desl="${attr(id)}"]`);
+  if (!fig) return;
+  fig.outerHTML = deslizante(porId(id), fotos);
+  const nuevo = document.querySelector(`.desl[data-desl="${attr(id)}"]`);
+  const el = nuevo && nuevo.querySelector(foco === 'ant' ? '.desl-ant' : foco === 'sig' ? '.desl-sig' : 'a');
+  if (el) el.focus({ preventScroll: true });
+}
+
+// ─── APUNTAR ────────────────────────────────────────────────────────
+function pintarObrasNueva() {
+  const sel = $('n-obra');
+  const actual = sel.value;
+  sel.innerHTML = D.obras.map(o => `<option>${esc(o)}</option>`).join('');
+  const preferida = FILTRO !== TODAS ? FILTRO : (actual || leerLocal(CLAVE_OBRA + '_nueva') || 'General');
+  sel.value = D.obras.indexOf(preferida) !== -1 ? preferida : (D.obras.indexOf('General') !== -1 ? 'General' : D.obras[0] || '');
+}
+function ponerTipoNueva(tipo) {
+  TIPO_NUEVA = tipo;
+  document.querySelectorAll('#n-tipo [data-tipo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tipo === tipo)));
+  $('n-texto').placeholder = tipo === 'Tarea' ? 'Qué hay que hacer…' : 'Qué hay que tener en cuenta…';
+  $('n-plazo-campo').classList.toggle('oculto', tipo !== 'Tarea');
+  guardarBorrador();
+}
+function guardarBorrador() {
+  const b = { texto: $('n-texto').value, tipo: TIPO_NUEVA, plazo: $('n-plazo').value };
+  guardarLocal(CLAVE_BORRADOR, b.texto || b.plazo ? JSON.stringify(b) : null);
+}
+function restaurarBorrador() {
+  let b = null;
+  try { b = JSON.parse(leerLocal(CLAVE_BORRADOR) || 'null'); } catch (e) { b = null; }
+  if (!b) { ponerTipoNueva('Tarea'); return; }
+  $('n-texto').value = b.texto || '';
+  $('n-plazo').value = b.plazo || '';
+  ponerTipoNueva(b.tipo === 'Nota' ? 'Nota' : 'Tarea');
+}
+$('n-texto').addEventListener('input', guardarBorrador);
+$('n-plazo').addEventListener('change', guardarBorrador);
+$('n-obra').addEventListener('change', () => guardarLocal(CLAVE_OBRA + '_nueva', $('n-obra').value));
+$('n-texto').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('f-nueva').requestSubmit(); }
+});
+
+$('f-nueva').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('n-guardar'), err = $('n-error');
+  err.textContent = '';
+  const texto = $('n-texto').value.trim();
+  if (!texto) { err.textContent = MENSAJES.falta_texto; $('n-texto').focus(); return; }
+  btn.disabled = true;
+  const subida = await subirFotos(FOTOS_NUEVA, btn);
+  if (!subida.ok) { btn.disabled = false; btn.textContent = 'Guardar'; err.textContent = textoError(subida); pintarFotosNueva(); return; }
+  btn.textContent = 'Guardando…';
+  const r = await api('crear', { tipo: TIPO_NUEVA, obra: $('n-obra').value, texto, plazo: TIPO_NUEVA === 'Tarea' ? $('n-plazo').value : '', fotos: subida.urls });
+  btn.disabled = false; btn.textContent = 'Guardar';
+  if (!r.ok) { err.textContent = textoError(r); return; }
+  $('n-texto').value = '';
+  $('n-plazo').value = '';
+  FOTOS_NUEVA.splice(0).forEach(f => URL.revokeObjectURL(f.url));
+  pintarFotosNueva();
+  guardarBorrador();
+  // Que se vea lo que se acaba de apuntar
+  COL = TIPO_NUEVA;
+  BUSCAR = ''; $('f-buscar').value = '';
+  if (FILTRO !== TODAS && FILTRO !== $('n-obra').value) { FILTRO = TODAS; guardarLocal(CLAVE_OBRA, FILTRO); }
+  await cargar();
+  $('n-texto').focus();
+});
+
+function pintarFotosNueva() {
+  $('n-fotos').innerHTML = FOTOS_NUEVA.map((f, i) =>
+    `<div class="foto${f.subida ? ' subida' : ''}"><img src="${esc(f.url)}" alt="Foto ${i + 1}"><button type="button" data-accion="quitar-nueva" data-i="${i}" aria-label="Quitar la foto ${i + 1}">×</button></div>`).join('');
+  enviarAltura();
+}
+
+// Sube las fotos que aún no están subidas (reducidas) y devuelve todos sus enlaces. Lo ya subido no se repite.
+async function subirFotos(lista, btn) {
+  const pendientes = lista.filter(f => !f.subida);
+  for (let i = 0; i < pendientes.length; i++) {
+    if (btn) btn.textContent = 'Subiendo foto ' + (i + 1) + ' de ' + pendientes.length + '…';
+    let base64;
+    try { base64 = await reducirFoto(pendientes[i].file); }
+    catch (e) { return { ok: false, motivo: 'formato_invalido' }; }
+    const r = await api('subir_foto', { nombre: pendientes[i].file.name || 'foto', mime: 'image/jpeg', base64 });
+    if (!r.ok) return r;
+    pendientes[i].subida = r.url;
+  }
+  return { ok: true, urls: lista.map(f => f.subida) };
+}
+
+async function reducirFoto(file) {
+  let img, ancho, alto;
+  try {
+    img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    ancho = img.width; alto = img.height;
+  } catch (e) {
+    img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = URL.createObjectURL(file); });
+    ancho = img.naturalWidth; alto = img.naturalHeight;
+  }
+  const escala = Math.min(1, LADO_MAX_FOTO / Math.max(ancho, alto));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(ancho * escala);
+  canvas.height = Math.round(alto * escala);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', 0.8));
+  if (!blob) throw new Error('No se pudo leer la foto');
+  return await new Promise((ok, mal) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = mal; fr.readAsDataURL(blob); });
+}
+
+// Fotos elegidas: a la tarjeta que se está apuntando o a una ya guardada
+async function fotosElegidas(files) {
+  const lista = Array.from(files || []).filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name || ''));
+  if (!lista.length) return;
+  if (FOTO_DESTINO === 'nueva') {
+    lista.slice(0, MAX_FOTOS_DE_UNA_VEZ).forEach(file => FOTOS_NUEVA.push({ file, url: URL.createObjectURL(file), subida: '' }));
+    pintarFotosNueva();
+    return;
+  }
+  const id = FOTO_DESTINO;
+  const t = porId(id);
+  if (!t) return;
+  const form = document.querySelector(`.tj-form[data-id="${attr(id)}"]`);
+  const err = form && form.querySelector('.error');
+  const btn = form && form.querySelector('[data-accion="galeria"]');
+  const items = lista.slice(0, MAX_FOTOS_DE_UNA_VEZ).map(file => ({ file, subida: '' }));
+  if (btn) { btn.disabled = true; }
+  const sub = await subirFotos(items, btn);
+  if (btn) { btn.disabled = false; btn.textContent = 'Galería'; }
+  if (!sub.ok) { if (err) err.textContent = textoError(sub); return; }
+  const r = await api('fotos', { id_tarea: id, anadir: sub.urls });
+  if (!r.ok) { if (err) err.textContent = textoError(r); return; }
+  DESL[id] = 0;   // la foto nueva, a la vista (van de la última a la primera)
+  await cargar();
+}
+
+['input-camara', 'input-galeria'].forEach(idInput => $(idInput).addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  await fotosElegidas(files);
+}));
+
+// ─── ACCIONES SOBRE UNA TARJETA ─────────────────────────────────────
+function abrir(id) {
+  ABIERTA = ABIERTA === id ? null : id;
+  pintar();
+  if (ABIERTA) {
+    const el = document.querySelector(`.tj[data-id="${attr(ABIERTA)}"]`);
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+async function marcarHecha(id, hecha, chk) {
+  const t = porId(id);
+  if (!t) return;
+  // Se ve al momento; si el servidor no lo guarda, vuelve como estaba
+  const antes = { cerrada: t.cerrada, fecha_cierre: t.fecha_cierre };
+  t.cerrada = hecha;
+  t.fecha_cierre = hecha ? D.hoy : '';
+  if (ABIERTA === id) ABIERTA = null;
+  pintar();
+  const r = await api('cerrar', { id, cerrada: hecha });
+  if (!r.ok && r.motivo !== 'sin_cambios') { Object.assign(t, antes); pintar(); avisoError(textoError(r)); return; }
+  await cargar();
+}
+
+async function guardarEdicion(form) {
+  const id = form.dataset.id;
+  const t = porId(id);
+  if (!t) return;
+  const err = form.querySelector('.error');
+  err.textContent = '';
+  const cambios = {};
+  const texto = form.elements.texto.value.trim();
+  if (!texto) { err.textContent = MENSAJES.falta_texto; return; }
+  if (texto !== t.texto) cambios.texto = texto;
+  if (form.elements.obra.value !== t.obra) cambios.obra = form.elements.obra.value;
+  if (form.elements.plazo && form.elements.plazo.value !== (t.plazo || '')) cambios.plazo = form.elements.plazo.value;
+  if (!Object.keys(cambios).length) { ABIERTA = null; pintar(); return; }
+  const btn = form.querySelector('[type="submit"]');
+  btn.disabled = true;
+  const r = await api('editar', { id, cambios });
+  btn.disabled = false;
+  if (!r.ok) { err.textContent = textoError(r); return; }
+  ABIERTA = null;
+  await cargar();
+}
+
+async function accionTarjeta(accion, id, el) {
+  const t = porId(id);
+  if (!t) return;
+  const form = document.querySelector(`.tj-form[data-id="${attr(id)}"]`);
+  const err = form && form.querySelector('.error');
+  let r;
+  if (accion === 'mover') {
+    r = await api('editar', { id, cambios: { tipo: t.tipo === 'Tarea' ? 'Nota' : 'Tarea' } });
+  } else if (accion === 'archivar') {
+    r = await api('cerrar', { id, cerrada: !t.cerrada });
+  } else if (accion === 'borrar') {
+    if (!confirm('¿Borrar esto?' + (t.texto ? '\n\n«' + t.texto.slice(0, 120) + (t.texto.length > 120 ? '…' : '') + '»' : '') + '\n\nSe puede deshacer justo después.')) return;
+    r = await api('borrar', { id });
+  } else if (accion === 'quitar-foto') {
+    const fotos = fotosDe(id);
+    const f = fotos[DESL[id] || 0];
+    if (!f || !confirm('¿Quitar la foto que se ve?')) return;
+    r = await api('fotos', { id_tarea: id, quitar: [f.id] });
+    if (r.ok) DESL[id] = Math.max(0, (DESL[id] || 0) - 1);
+  } else return;
+  if (!r.ok) { if (err) err.textContent = textoError(r); else avisoError(textoError(r)); return; }
+  if (accion !== 'quitar-foto') ABIERTA = null;
+  await cargar();
+}
+
+// ─── EVENTOS ────────────────────────────────────────────────────────
+$('app').addEventListener('click', async (e) => {
+  const obra = e.target.closest('[data-obra]');
+  if (obra) {
+    FILTRO = obra.dataset.obra;
+    guardarLocal(CLAVE_OBRA, FILTRO);
+    if (FILTRO !== TODAS) $('n-obra').value = FILTRO;
+    pintar();
+    return;
+  }
+  const col = e.target.closest('[data-col]');
+  if (col) { COL = col.dataset.col; pintar(); return; }
+  const tipo = e.target.closest('#n-tipo [data-tipo]');
+  if (tipo) { ponerTipoNueva(tipo.dataset.tipo); $('n-texto').focus(); return; }
+  const det = e.target.closest('details.cerradas > summary');
+  if (det) {
+    e.preventDefault();
+    const tipoC = det.parentElement.dataset.cerradas;
+    if (CERRADAS_ABIERTAS.has(tipoC)) CERRADAS_ABIERTAS.delete(tipoC); else CERRADAS_ABIERTAS.add(tipoC);
+    pintar();
+    return;
+  }
+  const btn = e.target.closest('[data-accion]');
+  if (btn) {
+    const a = btn.dataset.accion;
+    if (a === 'camara' || a === 'galeria') { FOTO_DESTINO = btn.dataset.dest; $(a === 'camara' ? 'input-camara' : 'input-galeria').click(); return; }
+    if (a === 'quitar-nueva') { const f = FOTOS_NUEVA.splice(Number(btn.dataset.i), 1)[0]; if (f) URL.revokeObjectURL(f.url); pintarFotosNueva(); return; }
+    if (a === 'abrir') { abrir(btn.dataset.id); return; }
+    if (a === 'foto-mover') { moverFoto(btn.dataset.id, Number(btn.dataset.paso), Number(btn.dataset.paso) < 0 ? 'ant' : 'sig'); return; }
+    btn.disabled = true;
+    try { await accionTarjeta(a, btn.dataset.id, btn); } finally { if (btn.isConnected) btn.disabled = false; }
+    return;
+  }
+  // Pulsar en la tarjeta (fuera de campos, enlaces y botones) la abre o la cierra
+  const tj = e.target.closest('.tj');
+  if (tj && !e.target.closest('form, a, button, input, label, select, textarea, .desl')) abrir(tj.dataset.id);
+});
+
+$('app').addEventListener('change', (e) => {
+  const chk = e.target.closest('[data-hecha]');
+  if (chk) marcarHecha(chk.dataset.hecha, chk.checked, chk);
+});
+
+$('app').addEventListener('submit', (e) => {
+  const form = e.target.closest('.tj-form');
+  if (!form) return;
+  e.preventDefault();
+  guardarEdicion(form);
+});
+
+$('app').addEventListener('keydown', (e) => {
+  // Ctrl + Intro guarda también al editar; Esc cierra la tarjeta; flechas, en el deslizante
+  const form = e.target.closest('.tj-form');
+  if (form && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); guardarEdicion(form); return; }
+  if (e.key === 'Escape' && ABIERTA && e.target.closest('.tj')) { ABIERTA = null; pintar(); return; }
+  const desl = e.target.closest('.desl');
+  if (desl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); moverFoto(desl.dataset.desl, e.key === 'ArrowLeft' ? -1 : 1, e.key === 'ArrowLeft' ? 'ant' : 'sig'); }
+});
+
+let ESPERA_BUSCAR = null;
+$('f-buscar').addEventListener('input', () => {
+  clearTimeout(ESPERA_BUSCAR);
+  ESPERA_BUSCAR = setTimeout(() => { BUSCAR = $('f-buscar').value; pintar(); }, 150);
+});
+
+// ─── AVISO CON «DESHACER» ───────────────────────────────────────────
+let TOAST = null, TOAST_TIMER = null;
+function mostrarToast(ms) {
+  clearTimeout(TOAST_TIMER);
+  TOAST_TIMER = setTimeout(ocultarToast, ms);
+  $('toast').classList.remove('oculto');
+}
+function ocultarToast() { clearTimeout(TOAST_TIMER); TOAST = null; $('toast').classList.add('oculto'); }
+function avisoDeshacer(accion, r) {
+  TOAST = { lote: r.lote };
+  const esDeshacer = accion === 'deshacer';
+  $('toast-texto').textContent = esDeshacer ? (r.rehecho ? 'Rehecho.' : 'Deshecho.') : 'Guardado.';
+  $('toast-btn').textContent = esDeshacer && !r.rehecho ? 'Rehacer' : 'Deshacer';
+  mostrarToast(20000);
+}
+function avisoError(texto) {
+  TOAST = { lote: '' };
+  $('toast-texto').textContent = texto;
+  $('toast-btn').textContent = '';
+  mostrarToast(12000);
+}
+$('toast-cerrar').addEventListener('click', ocultarToast);
+$('toast-btn').addEventListener('click', async () => {
+  if (!TOAST || !TOAST.lote) return;
+  const lote = TOAST.lote;
+  ocultarToast();
+  const r = await api('deshacer', { lote });
+  if (!r.ok) { avisoError(textoError(r)); return; }
+  ABIERTA = null;
+  await cargar();
+});
+
+// ─── IFRAME (si se incrusta en Webflow) ─────────────────────────────
+function enviarAltura() {
+  if (window.parent === window) return;
+  window.parent.postMessage({ iframeHeight: document.body.scrollHeight }, '*');
+}
+window.addEventListener('resize', enviarAltura);
+
+arrancar();
+</script>
+</body>
+</html>
