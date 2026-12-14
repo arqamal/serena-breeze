@@ -899,10 +899,13 @@ function renderDocumentosBlock(documentos) {
 // formulario sin tocar el recuadro de adjuntos). Se usa tanto desde
 // regenerarPdfDesdeDoc como desde enviarFormulario — msgElId apunta al
 // div de mensajes de cada sitio (#regenerar-msg / #form-msg).
-let ADJUNTOS_PENDIENTES = null; // { pdfBase64, adjuntos, tipoEvento, msgElId, tras }
+// `aviso` (opcional): aviso por email que el backend dejó pendiente al
+// editar (ver enviarAvisoPendiente). Solo lo pasa enviarFormulario —
+// regenerarPdfDesdeDoc no manda correo, así que no lo pasa.
+let ADJUNTOS_PENDIENTES = null; // { pdfBase64, adjuntos, tipoEvento, msgElId, tras, aviso }
 
-function mostrarEleccionAdjuntosGuardados(pdfBase64, adjuntos, tipoEvento, msgElId, tras) {
-  ADJUNTOS_PENDIENTES = { pdfBase64, adjuntos, tipoEvento, msgElId, tras: tras || null };
+function mostrarEleccionAdjuntosGuardados(pdfBase64, adjuntos, tipoEvento, msgElId, tras, aviso) {
+  ADJUNTOS_PENDIENTES = { pdfBase64, adjuntos, tipoEvento, msgElId, tras: tras || null, aviso: aviso || null };
   const msg = document.getElementById(msgElId);
   const n = adjuntos.length;
   msg.innerHTML = `
@@ -915,35 +918,56 @@ function mostrarEleccionAdjuntosGuardados(pdfBase64, adjuntos, tipoEvento, msgEl
     </div>`;
 }
 
+// Envía (una sola vez) el aviso pendiente de una elección mantener/
+// descartar. Se llama al acabar, salga bien o mal: si la sustitución
+// falla, el PDF que queda guardado es el de la edición, y ese es el que
+// debe ir en el correo.
+function soltarAvisoAdjuntos(pend) {
+  if (!pend || !pend.aviso) return;
+  const aviso = pend.aviso;
+  pend.aviso = null;
+  enviarAvisoPendiente(aviso);
+}
+
 function confirmarMantenerAdjuntosGuardados() {
   if (!ADJUNTOS_PENDIENTES) return;
-  const { pdfBase64, adjuntos, tipoEvento, msgElId, tras } = ADJUNTOS_PENDIENTES;
+  const pend = ADJUNTOS_PENDIENTES;
+  const { pdfBase64, adjuntos, tipoEvento, msgElId, tras } = pend;
   const msg = document.getElementById(msgElId);
   msg.innerHTML = `<div class="msg info">Volviendo a fusionar ${adjuntos.length} adjunto(s) guardado(s)…</div>`;
   refusionarAdjuntosGuardados(pdfBase64, adjuntos, tipoEvento)
     .then(res2 => {
+      soltarAvisoAdjuntos(pend);
       if (!res2.ok) { msg.innerHTML = `<div class="msg error">${escapeHtml(res2.error || 'No se pudo volver a fusionar los adjuntos.')}</div>`; return; }
       msg.innerHTML = `<div class="msg success">PDF guardado con sus adjuntos. <a href="${res2.pdf_url}" target="_blank">Abrir</a></div>`;
       ADJUNTOS_PENDIENTES = null;
       setTimeout(tras || cargarEstado, 1200);
     })
-    .catch(err => { msg.innerHTML = `<div class="msg error">Falló la fusión de adjuntos (${escapeHtml(String(err && err.message || err))}).</div>`; });
+    .catch(err => {
+      soltarAvisoAdjuntos(pend);
+      msg.innerHTML = `<div class="msg error">Falló la fusión de adjuntos (${escapeHtml(String(err && err.message || err))}).</div>`;
+    });
 }
 
 function confirmarDescartarAdjuntosGuardados() {
   if (!ADJUNTOS_PENDIENTES) return;
-  const { pdfBase64, tipoEvento, msgElId, tras } = ADJUNTOS_PENDIENTES;
+  const pend = ADJUNTOS_PENDIENTES;
+  const { pdfBase64, tipoEvento, msgElId, tras } = pend;
   if (!confirm('Se eliminarán los PDF adjuntos guardados de esta ' + (tipoEvento === 'reserva' ? 'reserva' : 'compraventa') + ' y el PDF se quedará solo con el documento generado. ¿Continuar?')) return;
   const msg = document.getElementById(msgElId);
   msg.innerHTML = `<div class="msg info">Guardando el PDF sin adjuntos y eliminando los guardados…</div>`;
   llamarBackend({ accion: 'sustituir_pdf_sin_adjuntos', promocion: SESSION_PROMO, cod_viv: SESSION_COD_VIV, tipo_evento: tipoEvento, pdf_base64: pdfBase64 })
     .then(res2 => {
+      soltarAvisoAdjuntos(pend);
       if (!res2.ok) { msg.innerHTML = `<div class="msg error">${escapeHtml(res2.error || 'No se pudo guardar.')}</div>`; return; }
       msg.innerHTML = `<div class="msg success">PDF guardado sin adjuntos. <a href="${res2.pdf_url}" target="_blank">Abrir</a></div>`;
       ADJUNTOS_PENDIENTES = null;
       setTimeout(tras || cargarEstado, 1200);
     })
-    .catch(() => { msg.innerHTML = `<div class="msg error">No se pudo conectar con el servidor. Inténtalo de nuevo.</div>`; });
+    .catch(() => {
+      soltarAvisoAdjuntos(pend);
+      msg.innerHTML = `<div class="msg error">No se pudo conectar con el servidor. Inténtalo de nuevo.</div>`;
+    });
 }
 
 function regenerarPdfDesdeDoc(tipoEvento) {
@@ -1945,6 +1969,10 @@ function enviarFormulario(tipo, modo) {
     }
   }
   const campos = recogerCamposFormulario(tipo);
+  // Los adjuntos a fusionar se fijan AQUÍ, antes de llamar al backend: de
+  // eso depende que el aviso por email salga ya o quede pendiente hasta
+  // que el PDF definitivo (fusionado) esté guardado.
+  const archivos = ADJUNTOS_FILES.slice();
 
   const btn = document.getElementById('btn-generar');
   btn.disabled = true;
@@ -1958,7 +1986,8 @@ function enviarFormulario(tipo, modo) {
     promocion: SESSION_PROMO,
     cod_viv: SESSION_COD_VIV,
     usuario: SESSION_USUARIO,
-    campos: campos
+    campos: campos,
+    aviso_diferido: archivos.length > 0
   })
     .then(data => {
       btn.disabled = false;
@@ -1967,10 +1996,22 @@ function enviarFormulario(tipo, modo) {
         document.getElementById('form-msg').innerHTML = `<div class="msg error">${escapeHtml(data.error || 'No se pudo generar ' + etiquetaTipo + '.')}</div>`;
         return;
       }
-      const archivos = ADJUNTOS_FILES.slice();
+      // Si el backend dejó el correo pendiente (habrá fusión de adjuntos
+      // nuevos, o elección mantener/descartar de los ya guardados), se
+      // envía al final de cada camino de abajo, con el PDF que de verdad
+      // quede guardado. Se capturan los datos ya, por si se cambia de
+      // vivienda mientras tanto.
+      const aviso = data.aviso_pendiente ? {
+        promocion: SESSION_PROMO,
+        cod_viv: SESSION_COD_VIV,
+        tipo_evento: data.tipo || tipo,
+        aviso: modo === 'editar' ? 'editada' : 'generada',
+        usuario: SESSION_USUARIO
+      } : null;
       if (archivos.length && !data.pdf_base64) {
         // Backend viejo (sin desplegar la versión que devuelve pdf_base64):
         // avisar en vez de ignorar los adjuntos en silencio.
+        enviarAvisoPendiente(aviso);
         document.getElementById('form-msg').innerHTML =
           `<div class="msg error">Generado correctamente, PERO no se pudieron fusionar los ${archivos.length} adjunto(s): el servidor no mandó los bytes del PDF (falta desplegar la última versión de GeneradorContratos.gs). ${tipo === 'reserva' ? 'La reserva' : 'La compraventa'} en sí está bien guardada — <a href="${data.pdf_url}" target="_blank">abrir</a>.</div>`;
         setTimeout(cargarEstado, 3000);
@@ -1981,6 +2022,8 @@ function enviarFormulario(tipo, modo) {
           `<div class="msg info">PDF generado. Fusionando ${archivos.length} adjunto(s)…</div>`;
         fusionarAdjuntosYSustituir(data.pdf_base64, archivos, tipo)
           .then(res2 => {
+            // bien o mal, el pdf_url que queda en el Sheet es el definitivo
+            enviarAvisoPendiente(aviso);
             if (!res2.ok) {
               document.getElementById('form-msg').innerHTML =
                 `<div class="msg error">${tipo === 'reserva' ? 'La reserva' : 'La compraventa'} se generó bien, pero no se pudieron fusionar los adjuntos: ${escapeHtml(res2.error || 'error desconocido')}. El PDF sin adjuntos ya está guardado — <a href="${data.pdf_url}" target="_blank">abrir</a>.</div>`;
@@ -1992,6 +2035,7 @@ function enviarFormulario(tipo, modo) {
             setTimeout(cargarEstado, 1200);
           })
           .catch(err => {
+            enviarAvisoPendiente(aviso); // la fusión falló: el PDF sin adjuntos es el que queda
             document.getElementById('form-msg').innerHTML =
               `<div class="msg error">${tipo === 'reserva' ? 'La reserva' : 'La compraventa'} se generó bien, pero falló la fusión de adjuntos (${escapeHtml(String(err && err.message || err))}). El PDF sin adjuntos ya está guardado — <a href="${data.pdf_url}" target="_blank">abrir</a>.</div>`;
             setTimeout(cargarEstado, 2500);
@@ -2005,9 +2049,12 @@ function enviarFormulario(tipo, modo) {
       // lleva — se ofrece mantenerlos o descartarlos en vez de dejarlos
       // huérfanos en silencio.
       if (data.adjuntos_guardados && data.adjuntos_guardados.length && data.pdf_base64) {
-        mostrarEleccionAdjuntosGuardados(data.pdf_base64, data.adjuntos_guardados, tipo, 'form-msg', cargarEstado);
+        mostrarEleccionAdjuntosGuardados(data.pdf_base64, data.adjuntos_guardados, tipo, 'form-msg', cargarEstado, aviso);
         return;
       }
+      // Red de seguridad: si el backend lo dejó pendiente pero al final no
+      // ha habido fusión ni elección (no debería pasar), se envía ya.
+      enviarAvisoPendiente(aviso);
       document.getElementById('form-msg').innerHTML =
         `<div class="msg success">Generado correctamente. <a href="${data.pdf_url}" target="_blank">Abrir PDF</a></div>`;
       setTimeout(cargarEstado, 1200);
@@ -2113,6 +2160,30 @@ async function refusionarAdjuntosGuardados(pdfBase64Principal, adjuntosGuardados
     pdf_base64: mergedBase64
     // sin `adjuntos`: ya están guardados en Drive de antes, no hace falta re-mandarlos
   });
+}
+
+// ─── AVISO POR EMAIL DIFERIDO ────────────────────────────────────────
+// Cuando al generar/editar hay fusión de adjuntos de por medio, el backend
+// NO envía el correo en ese momento (el PDF de entonces se sustituye
+// segundos después y el anterior va a la papelera) y devuelve
+// aviso_pendiente:true. Esto se llama al final de cada camino y el
+// backend envía el correo con el pdf_url que esté guardado en ese momento.
+// Nunca bloquea ni enseña error en pantalla: el contrato ya está bien
+// guardado igualmente; un fallo solo queda en la consola.
+function enviarAvisoPendiente(aviso) {
+  if (!aviso) return;
+  llamarBackend({
+    accion: 'enviar_aviso',
+    promocion: aviso.promocion,
+    cod_viv: aviso.cod_viv,
+    tipo_evento: aviso.tipo_evento,
+    aviso: aviso.aviso,
+    usuario: aviso.usuario
+  })
+    .then(res => {
+      if (!res.ok || (res.notificacion_debug && !res.notificacion_debug.ok)) console.warn('Aviso por email no enviado:', res);
+    })
+    .catch(err => console.warn('Aviso por email no enviado:', err));
 }
 
 // ─── UTILS ───────────────────────────────────────────────────────────
