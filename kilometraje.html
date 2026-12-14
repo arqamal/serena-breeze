@@ -15,45 +15,52 @@
     --slate-gray: #6B7280;
     --text: #2A2520;
     --black: #111111;
+    --pend-bg: #FDF6E7; --pend-bd: #E8C27A; --pend-tx: #8a5a00;
+    --env-bg: #f0faf0;  --env-bd: #b8ddb8;  --env-tx: #2d7a2d;
+    --err: #c0392b;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: 'Roboto', sans-serif; background: var(--white); color: var(--text); font-size: 14px; }
+  button { font-family: inherit; }
 
-  main { max-width: 1080px; margin: 0 auto; padding: 40px 48px 80px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 40px 48px 80px; }
   .sec-eyebrow { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--slate-gray); margin-bottom: 10px; }
   .sec-title { font-family: 'Oswald', sans-serif; font-size: 32px; font-weight: 400; text-transform: uppercase; color: var(--black); margin-bottom: 12px; letter-spacing: 1px; }
-  .sec-desc { font-size: 14px; font-weight: 300; color: var(--slate-gray); line-height: 1.7; max-width: 640px; margin-bottom: 28px; }
+  .sec-desc { font-size: 14px; font-weight: 300; color: var(--slate-gray); line-height: 1.7; max-width: 680px; margin-bottom: 28px; }
   .sec-desc b { font-weight: 400; color: var(--text); }
 
-  /* TOP BAR */
+  /* BARRAS Y BOTONES */
   .topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-
   .btn { font-family: 'Oswald', sans-serif; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; padding: 11px 18px; background: transparent; color: var(--slate-gray); border: 1px solid var(--border); transition: all .15s; }
   .btn:hover { border-color: var(--black); color: var(--black); }
   .btn:disabled { opacity: .55; cursor: default; }
   .btn-primary { background: var(--black); color: #fff; border-color: var(--black); }
   .btn-primary:hover { color: #fff; opacity: .85; }
-  .btn-group { display: flex; border: 1px solid var(--border); margin-left: auto; }
+  .btn-peligro:hover { border-color: var(--err); color: var(--err); }
+  .btn-group { display: flex; border: 1px solid var(--border); margin-left: auto; flex-wrap: wrap; }
   .btn-group .btn { border: none; border-right: 1px solid var(--border); }
   .btn-group .btn:last-child { border-right: none; }
-  .btn-group .btn-primary { border-right: none; }
+  .btn.activo { background: var(--black); color: #fff; }
+  .enlace { background: none; border: none; padding: 0; color: var(--text); text-decoration: underline; cursor: pointer; font-size: inherit; }
 
-  /* KPIs (solo lectura) */
+  /* KPIs */
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--border); margin-bottom: 20px; }
-  .kpi { padding: 16px 20px; border-right: 1px solid var(--border); }
+  .kpi { padding: 16px 20px; border-right: 1px solid var(--border); min-width: 0; }
   .kpi:last-child { border-right: none; }
   .kpi-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate-gray); margin-bottom: 6px; }
   .kpi-value { font-family: 'Oswald', sans-serif; font-size: 26px; color: var(--black); }
   .kpi-sub { font-size: 11px; color: var(--mid); margin-top: 2px; }
 
   #aviso { display: none; font-size: 12px; color: var(--slate-gray); padding: 8px 16px; background: var(--off-white); border: 1px solid var(--border); margin-bottom: 20px; line-height: 1.6; }
-  #aviso.err { color: #c0392b; background: #fdf0ee; border-color: #f0c4bc; }
-  #aviso.ok { color: #2d7a2d; background: #f0faf0; border-color: #b8ddb8; }
-  #empty-state { display: none; font-size: 14px; color: var(--slate-gray); padding: 32px; text-align: center; border: 1px solid var(--border); margin-bottom: 16px; }
+  #aviso.err { color: var(--err); background: #fdf0ee; border-color: #f0c4bc; }
+  #aviso.ok { color: var(--env-tx); background: var(--env-bg); border-color: var(--env-bd); }
+  .cargando { font-size: 14px; color: var(--slate-gray); padding: 32px; text-align: center; border: 1px solid var(--border); }
 
-  /* PANEL TRABAJADOR */
+  /* PANELES Y CAMPOS */
   .panel { border: 1px solid var(--border); padding: 4px 20px 20px; margin-bottom: 20px; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .block-label { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: var(--slate-gray); margin: 18px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .panel-titulo { font-family: 'Oswald', sans-serif; font-size: 18px; letter-spacing: 1px; color: var(--black); margin: 16px 0 0; text-transform: uppercase; }
   .form-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px 24px; }
   .field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
   .field > label { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: var(--slate-gray); }
@@ -61,12 +68,96 @@
   .field input:focus, .field select:focus { border-color: var(--black); }
   .field input[readonly] { background: var(--off-white); color: var(--slate-gray); }
   .hint { font-size: 11px; color: var(--mid); line-height: 1.5; min-height: 16px; }
-  .hint.err { color: #c0392b; }
-  .hint.warn { color: #8a5a00; }
-  .hint.ok { color: #2d7a2d; }
+  .hint.err { color: var(--err); }
+  .hint.warn { color: var(--pend-tx); }
+  .hint.ok { color: var(--env-tx); }
   .span2 { grid-column: span 2; }
+  .acciones { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+  .acciones .derecha { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; }
 
-  /* VIAJE (misma tarjeta que la vivienda del dashboard) */
+  /* EDITOR DE VIAJE */
+  .viaje-grid { display: grid; grid-template-columns: 1fr 300px; gap: 8px 40px; align-items: start; }
+  .viaje-form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
+  .viaje-km { grid-column: span 2; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 16px 24px; }
+  .km-row { display: flex; gap: 8px; }
+  .km-row input { flex: 1 1 auto; min-width: 0; }
+  .km-row .btn { padding: 0 14px; height: 42px; white-space: nowrap; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; max-width: 300px; }
+  .cal-h { font-family: 'Oswald', sans-serif; font-size: 10px; letter-spacing: 1px; color: var(--mid); text-align: center; padding: 4px 0; }
+  .cal-d { font-size: 13px; height: 34px; border: 1px solid var(--border); background: var(--white); color: var(--text); cursor: pointer; border-radius: 0; transition: all .15s; position: relative; }
+  .cal-d.we { color: var(--mid); }
+  .cal-d:hover { border-color: var(--black); }
+  .cal-d.sel { background: var(--black); color: #fff; border-color: var(--black); }
+  .cal-d.tiene::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; background: var(--pend-bd); }
+  .cal-d.sel.tiene::after { background: #fff; }
+  .cal-d:disabled { color: var(--border); cursor: not-allowed; border-color: var(--off-white); }
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .chips:empty { display: none; }
+  .chip { font-size: 11px; color: var(--slate-gray); background: var(--white); border: 1px solid var(--border); padding: 4px 10px; border-radius: 2px; cursor: pointer; text-align: left; max-width: 100%; }
+  .chip:hover { border-color: var(--black); color: var(--black); }
+  .chip b { font-weight: 400; color: var(--text); }
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; max-width: 300px; margin-bottom: 8px; }
+  .cal-nav-btn { font-family: 'Oswald', sans-serif; font-size: 16px; width: 34px; height: 34px; cursor: pointer; background: var(--white); color: var(--slate-gray); border: 1px solid var(--border); border-radius: 0; transition: all .15s; }
+  .cal-nav-btn:hover { border-color: var(--black); color: var(--black); }
+  .cal-mes { font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--text); }
+
+  /* CALENDARIO PRINCIPAL */
+  .cal-barra { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .cal-barra .cal-nav { margin: 0; max-width: none; gap: 8px; }
+  .cal-titulo { font-family: 'Oswald', sans-serif; font-size: 20px; letter-spacing: 1px; text-transform: uppercase; color: var(--black); min-width: 190px; text-align: center; }
+  .habituales { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .habituales:empty { display: none; }
+  .hab-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate-gray); margin-right: 4px; }
+  .sel-barra { display: none; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text); padding: 8px 14px; border: 1px solid var(--black); margin-bottom: 12px; }
+  .sel-barra.visible { display: flex; }
+  .mcal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+  .mcal-h { font-family: 'Oswald', sans-serif; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate-gray); padding: 8px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--off-white); }
+  .mcal-d { min-height: 96px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; background: var(--white); min-width: 0; outline: none; }
+  .mcal-d:hover { background: #FBFAF8; }
+  .mcal-d:focus-visible { box-shadow: inset 0 0 0 2px var(--mid); }
+  .mcal-d.fuera { background: var(--off-white); cursor: default; }
+  .mcal-d.we { background: #FBFAF8; }
+  .mcal-d.futuro { cursor: default; }
+  .mcal-d.futuro .mcal-n { color: var(--border); }
+  .mcal-d.sel { box-shadow: inset 0 0 0 2px var(--black); background: #F2F2F2; }
+  .mcal-n { font-family: 'Oswald', sans-serif; font-size: 12px; color: var(--text); align-self: flex-start; padding: 1px 6px; line-height: 18px; }
+  .mcal-d.hoy .mcal-n { background: var(--black); color: #fff; }
+  .vchip { font-size: 11px; line-height: 1.3; padding: 3px 6px; border: 1px solid; text-align: left; cursor: pointer; width: 100%; background: var(--white); }
+  .vchip span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vchip .vc-det { font-size: 10px; opacity: .85; }
+  .vchip.pend { border-color: var(--pend-bd); background: var(--pend-bg); color: var(--pend-tx); }
+  .vchip.env { border-color: var(--env-bd); background: var(--env-bg); color: var(--env-tx); }
+  .vchip:hover { border-color: var(--black); }
+  .puntos { display: none; gap: 3px; flex-wrap: wrap; padding: 0 6px; }
+  .punto { width: 7px; height: 7px; display: inline-block; }
+  .punto.pend { background: var(--pend-bd); }
+  .punto.env { background: var(--env-tx); }
+  .leyenda { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11px; color: var(--slate-gray); margin-top: 10px; }
+  .leyenda i { display: inline-block; width: 10px; height: 10px; border: 1px solid; vertical-align: -1px; margin-right: 6px; }
+  .leyenda .l-pend { background: var(--pend-bg); border-color: var(--pend-bd); }
+  .leyenda .l-env { background: var(--env-bg); border-color: var(--env-bd); }
+  .mlista { display: none; margin-top: 16px; border-top: 1px solid var(--border); }
+  .mitem { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--white); border: none; border-bottom: 1px solid var(--border); padding: 10px 4px; cursor: pointer; color: var(--text); font-size: 13px; }
+  .mitem .mfecha { font-family: 'Oswald', sans-serif; font-size: 12px; min-width: 64px; color: var(--slate-gray); }
+  .mitem .mruta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mitem .mimp { white-space: nowrap; }
+  .mvacio { font-size: 13px; color: var(--slate-gray); padding: 16px 4px; }
+
+  /* PÍLDORAS Y TABLAS */
+  .pill { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--slate-gray); background: var(--white); border: 1px solid var(--border); padding: 3px 9px; border-radius: 2px; white-space: nowrap; }
+  .pill.pend { color: var(--pend-tx); border-color: var(--pend-bd); background: var(--pend-bg); }
+  .pill.env { color: var(--env-tx); border-color: var(--env-bd); background: var(--env-bg); }
+  .pill.err { color: var(--err); border-color: #f0c4bc; background: #fdf0ee; }
+  .hist-table { width: 100%; border-collapse: collapse; margin-top: 14px; }
+  .hist-table th { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate-gray); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-weight: 400; }
+  .hist-table td { padding: 9px 10px; font-size: 13px; vertical-align: top; }
+  .hist-table tr:nth-child(even) td { background: #F2F2F2; }
+  .hist-table .num { text-align: right; white-space: nowrap; }
+  .hist-table .chk { width: 34px; }
+  .hist-table input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--black); cursor: pointer; }
+  .hist-acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+
+  /* TARJETAS (liquidaciones) */
   .vivienda-card { border: 1px solid var(--border); margin-bottom: 16px; }
   .vivienda-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: var(--off-white); border-bottom: 1px solid var(--border); cursor: pointer; }
   .vivienda-card.collapsed .vivienda-head { border-bottom: none; }
@@ -74,46 +165,24 @@
   .vivienda-code { font-family: 'Oswald', sans-serif; font-size: 18px; letter-spacing: 1px; color: var(--black); }
   .vivienda-cliente { font-size: 12px; color: var(--slate-gray); }
   .vivienda-meta { display: flex; align-items: center; gap: 8px; }
-  .pills { display: flex; align-items: center; gap: 8px; }
-  .pill { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--slate-gray); background: var(--white); border: 1px solid var(--border); padding: 3px 9px; border-radius: 2px; white-space: nowrap; }
-  .pdf-btn { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--slate-gray); background: var(--white); border: 1px solid var(--border); padding: 3px 10px; border-radius: 2px; cursor: pointer; }
-  .pdf-btn:hover { border-color: var(--black); color: var(--black); }
+  .pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .caret { font-size: 11px; color: var(--mid); transition: transform .15s; }
   .vivienda-card.collapsed .caret { transform: rotate(-90deg); }
   .vivienda-body { padding: 4px 20px 20px; }
   .vivienda-card.collapsed .vivienda-body { display: none; }
 
-  .viaje-grid { display: grid; grid-template-columns: 1fr 300px; gap: 8px 40px; align-items: start; }
-  .viaje-form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
-  .viaje-km { grid-column: span 2; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 16px 24px; }
-  .km-row { display: flex; gap: 8px; }
-  .km-row input { flex: 1 1 auto; min-width: 0; }
-  .km-row .btn { padding: 0 14px; height: 42px; white-space: nowrap; }
+  /* ENVÍO */
+  .check-linea { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text); margin-top: 14px; }
+  .check-linea input { width: 16px; height: 16px; accent-color: var(--black); }
+  .resumen-envio { font-family: 'Oswald', sans-serif; font-size: 16px; letter-spacing: 1px; color: var(--black); }
 
-  /* CALENDARIO DE FECHAS */
-  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; max-width: 300px; }
-  .cal-h { font-family: 'Oswald', sans-serif; font-size: 10px; letter-spacing: 1px; color: var(--mid); text-align: center; padding: 4px 0; }
-  .cal-d { font-family: 'Roboto', sans-serif; font-size: 13px; height: 34px; border: 1px solid var(--border); background: var(--white); color: var(--text); cursor: pointer; border-radius: 0; transition: all .15s; }
-  .cal-d.we { color: var(--mid); }
-  .cal-d:hover { border-color: var(--black); }
-  .cal-d.sel { background: var(--black); color: #fff; border-color: var(--black); }
-  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .chips:empty { display: none; }
-  .chip { font-family: 'Roboto', sans-serif; font-size: 11px; color: var(--slate-gray); background: var(--white); border: 1px solid var(--border); padding: 3px 9px; border-radius: 2px; cursor: pointer; text-align: left; max-width: 100%; }
-  .chip:hover { border-color: var(--black); color: var(--black); }
-  .cal-nav { display: flex; align-items: center; justify-content: space-between; max-width: 300px; margin-bottom: 8px; }
-  .cal-nav-btn { font-family: 'Oswald', sans-serif; font-size: 16px; width: 34px; height: 34px; cursor: pointer; background: var(--white); color: var(--slate-gray); border: 1px solid var(--border); border-radius: 0; transition: all .15s; }
-  .cal-nav-btn:hover { border-color: var(--black); color: var(--black); }
-  .cal-mes { font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--text); }
-
-  .btn.activo { background: var(--black); color: #fff; }
-  .hist-table { width: 100%; border-collapse: collapse; margin-top: 14px; }
-  .hist-table th { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate-gray); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-weight: 400; }
-  .hist-table td { padding: 9px 10px; font-size: 13px; vertical-align: top; }
-  .hist-table tr:nth-child(even) td { background: #F2F2F2; }
-  .hist-table .num { text-align: right; white-space: nowrap; }
-  .hist-acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
-  .acciones { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+  /* FIRMA */
+  .firma-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 40px; align-items: start; }
+  .firma-lienzo { width: 100%; max-width: 560px; height: 190px; border: 1px dashed var(--mid); background: var(--white); touch-action: none; display: block; cursor: crosshair; }
+  .firma-guardada { border: 1px solid var(--border); min-height: 120px; display: flex; align-items: center; justify-content: center; padding: 12px; background: var(--white); }
+  .firma-guardada img { max-width: 100%; max-height: 160px; }
+  .firma-vacia { font-size: 13px; color: var(--slate-gray); }
+  .texto { font-size: 13px; color: var(--slate-gray); line-height: 1.7; max-width: 640px; }
 
   /* LOGIN */
   #login-screen { position: fixed; inset: 0; background: var(--white); display: flex; align-items: center; justify-content: center; z-index: 9999; }
@@ -126,11 +195,12 @@
   .login-input:focus { border-color: var(--black); }
   .login-btn { width: 100%; margin-top: 8px; font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; background: var(--black); color: white; border: none; padding: 14px; cursor: pointer; }
   .login-btn:disabled { opacity: .55; cursor: default; }
-  .login-error { font-size: 12px; color: #c0392b; margin-top: 14px; text-align: center; display: none; }
+  .login-error { font-size: 12px; color: var(--err); margin-top: 14px; text-align: center; display: none; }
 
   #app-wrapper { display: none; }
+  .oculto { display: none !important; }
 
-  @media (max-width: 768px) {
+  @media (max-width: 860px) {
     main { padding: 24px 16px 60px; }
     .kpis { grid-template-columns: repeat(2, 1fr); }
     .kpi:nth-child(2) { border-right: none; }
@@ -140,12 +210,22 @@
     .viaje-grid { grid-template-columns: 1fr; }
     .viaje-form { grid-template-columns: 1fr; }
     .viaje-km { grid-column: span 1; grid-template-columns: 1fr; }
-    .btn-group { margin-left: 0; }
+    .btn-group { margin-left: 0; border: none; gap: 6px; }
+    .btn-group .btn, .btn-group .btn:last-child { border: 1px solid var(--border); flex: 1 1 auto; padding: 11px 12px; }
+    .firma-grid { grid-template-columns: 1fr; }
     .hist-table th:nth-child(3), .hist-table td:nth-child(3) { display: none; }
+    .tabla-envio th:nth-child(4), .tabla-envio td:nth-child(4) { display: none; }
+    .tabla-envio th:nth-child(3), .tabla-envio td:nth-child(3) { display: table-cell; }
     .vivienda-head { flex-wrap: wrap; padding: 12px 14px; }
     .vivienda-meta { flex-wrap: wrap; }
-    .pills { flex-wrap: wrap; }
     .vivienda-body { padding: 4px 14px 14px; }
+    .mcal-d { min-height: 52px; padding: 4px 2px; }
+    .mcal-h { padding: 6px 4px; letter-spacing: 1px; }
+    .mcal-d .vchip { display: none; }
+    .puntos { display: flex; }
+    .mlista { display: block; }
+    .cal-titulo { min-width: 0; font-size: 16px; }
+    .acciones .derecha { margin-left: 0; }
   }
 </style>
 </head>
@@ -156,11 +236,11 @@
     <div class="login-logo">Amal Consult</div>
     <div class="login-sub">Kilometraje · Uso interno</div>
     <div class="login-field">
-      <label class="login-label">Usuario</label>
+      <label class="login-label" for="login-user">Usuario</label>
       <input class="login-input" id="login-user" type="text" placeholder="Usuario" autocomplete="username">
     </div>
     <div class="login-field">
-      <label class="login-label">Contraseña</label>
+      <label class="login-label" for="login-pass">Contraseña</label>
       <input class="login-input" id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password">
     </div>
     <button class="login-btn" id="login-btn" onclick="doLogin()">Acceder →</button>
@@ -172,58 +252,99 @@
   <main>
     <div class="sec-eyebrow">Amal Consult · Administración</div>
     <div class="sec-title">Kilometraje</div>
-    <div class="sec-desc">Desplazamientos del mes con vehículo propio. Los kilómetros se computan siempre de <b>ida y vuelta</b> a <b id="tarifa-txt">0,26 €/km</b>. Al salir de origen o destino se comprueba el lugar con Google Maps y, con los dos, se calculan los km. Un mismo viaje repetido varios días se rellena una sola vez marcando sus fechas (puedes moverte a otros meses con las flechas del calendario); el PDF lleva una página por cada fecha.</div>
+    <div class="sec-desc">Apunta tus desplazamientos con vehículo propio cuando los hagas y envíalos cuando quieras. Los kilómetros se computan siempre de <b>ida y vuelta</b> a <b id="tarifa-txt">0,26 €/km</b>. Marca uno o varios días en el calendario y añade el viaje; el PDF lleva una página por cada fecha. Los viajes enviados quedan bloqueados.</div>
 
     <div class="topbar">
-      <div class="btn-group">
-        <button class="btn activo" id="tab-nueva" onclick="mostrarVista('nueva')">Nueva liquidación</button>
-        <button class="btn" id="tab-hist" onclick="mostrarVista('hist')">Mis liquidaciones</button>
+      <div class="btn-group" id="pestanas">
+        <button class="btn activo" data-vista="viajes" onclick="mostrarVista('viajes')">Mis viajes</button>
+        <button class="btn" data-vista="hist" onclick="mostrarVista('hist')">Mis liquidaciones</button>
+        <button class="btn" data-vista="firma" onclick="mostrarVista('firma')">Mi firma</button>
+        <button class="btn oculto" data-vista="admin" id="tab-admin" onclick="mostrarVista('admin')">Administración</button>
         <button class="btn" onclick="cerrarSesion()">Cerrar sesión</button>
       </div>
     </div>
 
-    <div id="aviso"></div>
+    <div id="aviso" role="status"></div>
+    <div id="cargando" class="cargando">Cargando tus viajes…</div>
 
-    <div id="vista-nueva">
-    <div class="panel">
-      <div class="block-label">Trabajador</div>
-      <div class="form-grid">
-        <div class="field"><label for="f-nombre">Nombre y apellidos</label>
-          <input id="f-nombre" type="text" autocomplete="name" placeholder="Nombre y apellidos" oninput="guardarTrabajador()"></div>
-        <div class="field"><label for="f-nif">NIF / NIE</label>
-          <input id="f-nif" type="text" autocomplete="off" placeholder="12345678Z" oninput="guardarTrabajador()"></div>
-        <div class="field"><label for="f-mes">Mes</label>
-          <input id="f-mes" type="month" onchange="onMesChange()"></div>
+    <!-- ═════ MIS VIAJES ═════ -->
+    <div id="vista-viajes" class="oculto">
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-label">Pendiente de enviar</div><div class="kpi-value" id="k-pend">0,00 €</div><div class="kpi-sub" id="k-pend-sub">0 viajes</div></div>
+        <div class="kpi"><div class="kpi-label" id="k-mes-label">Este mes</div><div class="kpi-value" id="k-mes">0,00 €</div><div class="kpi-sub" id="k-mes-sub">0 viajes · 0 km</div></div>
+        <div class="kpi"><div class="kpi-label">Enviado del mes</div><div class="kpi-value" id="k-env">0,00 €</div><div class="kpi-sub" id="k-env-sub">0 viajes</div></div>
+        <div class="kpi"><div class="kpi-label">Tarifa</div><div class="kpi-value" id="k-tarifa">—</div><div class="kpi-sub">por km</div></div>
       </div>
-    </div>
 
-    <div id="kpis" class="kpis">
-      <div class="kpi"><div class="kpi-label">Desplazamientos</div><div class="kpi-value" id="k-desp">0</div><div class="kpi-sub" id="k-viajes">0 viajes</div></div>
-      <div class="kpi"><div class="kpi-label">Km totales</div><div class="kpi-value" id="k-km">0</div><div class="kpi-sub">ida y vuelta</div></div>
-      <div class="kpi"><div class="kpi-label">Tarifa</div><div class="kpi-value" id="k-tarifa">—</div><div class="kpi-sub">por km</div></div>
-      <div class="kpi"><div class="kpi-label">Total a abonar</div><div class="kpi-value" id="k-total">0,00 €</div><div class="kpi-sub" id="k-mes"></div></div>
-    </div>
+      <!-- Editor de un viaje (nuevo o pendiente) -->
+      <div class="panel oculto" id="editor"></div>
 
-    <div id="empty-state">No hay viajes. Pulsa «+ Añadir viaje».</div>
-    <div id="cards-container"></div>
-
-    <datalist id="lugares"></datalist>
-
-    <div class="acciones">
-      <button class="btn" onclick="nuevoViaje()">+ Añadir viaje</button>
-      <div class="btn-group">
-        <button class="btn" onclick="descargarPdf()">⤓ Descargar PDF</button>
-        <button class="btn btn-primary" id="btn-enviar" onclick="enviar(false)">Enviar por correo →</button>
+      <div id="bloque-calendario">
+        <div class="cal-barra">
+          <div class="cal-nav">
+            <button type="button" class="cal-nav-btn" onclick="moverMes(-1)" aria-label="Mes anterior">‹</button>
+            <span class="cal-titulo" id="cal-titulo"></span>
+            <button type="button" class="cal-nav-btn" onclick="moverMes(1)" aria-label="Mes siguiente">›</button>
+            <button type="button" class="btn" onclick="irHoy()" style="padding:9px 14px">Hoy</button>
+          </div>
+          <div class="acciones" style="margin:0 0 0 auto">
+            <button class="btn" onclick="abrirNuevo()">+ Añadir viaje</button>
+            <button class="btn btn-primary" id="btn-ir-enviar" onclick="abrirEnvio()">Enviar pendientes →</button>
+          </div>
+        </div>
+        <div class="sel-barra" id="sel-barra">
+          <span id="sel-info"></span>
+          <span class="hint" style="min-height:0">Pulsa un trayecto habitual para añadirlo a esos días, o «+ Añadir viaje».</span>
+          <button class="enlace" onclick="limpiarSel()">Quitar selección</button>
+        </div>
+        <div class="habituales" id="habituales"></div>
+        <div class="mcal" id="mcal" aria-label="Calendario de viajes"></div>
+        <div class="leyenda"><span><i class="l-pend"></i>Pendiente de enviar (pulsa para editar)</span><span><i class="l-env"></i>Enviado</span><span>Pulsa en un día para marcarlo; puedes marcar varios.</span></div>
+        <div class="mlista" id="mlista"></div>
       </div>
-    </div>
+
+      <!-- Envío de pendientes -->
+      <div id="bloque-envio" class="oculto">
+        <div class="panel">
+          <div class="panel-head"><div class="panel-titulo">Enviar viajes pendientes</div><button class="btn" onclick="cerrarEnvio()">← Volver al calendario</button></div>
+          <div class="block-label">Trabajador y liquidación</div>
+          <div class="form-grid">
+            <div class="field"><label for="f-nombre">Nombre y apellidos</label>
+              <input id="f-nombre" type="text" autocomplete="name" placeholder="Nombre y apellidos" oninput="guardarTrabajador()"></div>
+            <div class="field"><label for="f-nif">NIF / NIE</label>
+              <input id="f-nif" type="text" autocomplete="off" placeholder="12345678Z" oninput="guardarTrabajador()"></div>
+            <div class="field"><label for="f-mes">Mes de liquidación</label>
+              <input id="f-mes" type="month" onchange="pintarEnvio()"></div>
+          </div>
+          <div class="block-label">Viajes a incluir</div>
+          <div class="acciones" style="margin-top:0">
+            <button class="btn" onclick="marcarEnvio('todos')">Marcar todos</button>
+            <button class="btn" onclick="marcarEnvio('hasta')" id="btn-hasta-mes">Solo hasta fin del mes</button>
+            <button class="btn" onclick="marcarEnvio('ninguno')">Desmarcar</button>
+          </div>
+          <table class="hist-table tabla-envio">
+            <thead><tr><th class="chk"></th><th>Fecha</th><th>Trayecto</th><th>Motivo</th><th class="num">Km</th><th class="num">Importe</th></tr></thead>
+            <tbody id="envio-filas"></tbody>
+          </table>
+          <label class="check-linea" id="linea-firma"><input type="checkbox" id="f-firmar"> <span id="txt-firmar">Firmar el PDF con mi firma guardada</span></label>
+          <div class="acciones">
+            <span class="resumen-envio" id="envio-resumen"></span>
+            <div class="derecha">
+              <button class="btn" onclick="vistaPreviaPdf()">⤓ Vista previa PDF</button>
+              <button class="btn btn-primary" id="btn-enviar" onclick="enviar()">Enviar por correo →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <datalist id="lugares"></datalist>
     </div>
 
-    <div id="vista-historial" style="display:none">
+    <!-- ═════ MIS LIQUIDACIONES ═════ -->
+    <div id="vista-hist" class="oculto">
       <div class="panel">
         <div class="block-label">Mis liquidaciones enviadas</div>
         <div class="form-grid" style="grid-template-columns: 200px 1fr;">
           <div class="field"><label for="h-anio">Año</label><select id="h-anio" onchange="pintarHistorial()"></select></div>
-          <div class="field"><label>&nbsp;</label><span class="hint" id="h-estado"></span></div>
         </div>
       </div>
       <div class="kpis">
@@ -232,8 +353,57 @@
         <div class="kpi"><div class="kpi-label">Km totales</div><div class="kpi-value" id="hk-km">0</div><div class="kpi-sub">ida y vuelta</div></div>
         <div class="kpi"><div class="kpi-label">Total abonado</div><div class="kpi-value" id="hk-total">0,00 €</div><div class="kpi-sub" id="hk-sub"></div></div>
       </div>
-      <div id="h-empty" style="display:none; font-size:14px; color:var(--slate-gray); padding:32px; text-align:center; border:1px solid var(--border); margin-bottom:16px;">No hay liquidaciones enviadas en este periodo.</div>
+      <div id="h-empty" class="cargando oculto" style="margin-bottom:16px">No hay liquidaciones enviadas en este periodo.</div>
       <div id="h-lista"></div>
+    </div>
+
+    <!-- ═════ MI FIRMA ═════ -->
+    <div id="vista-firma" class="oculto">
+      <div class="panel">
+        <div class="firma-grid">
+          <div>
+            <div class="block-label">Firma guardada</div>
+            <div class="firma-guardada" id="firma-guardada"></div>
+            <div class="acciones"><button class="btn btn-peligro oculto" id="btn-firma-borrar" onclick="borrarFirma()">Eliminar firma guardada</button></div>
+            <p class="texto" style="margin-top:16px">Si marcas «Firmar el PDF» al enviar, la firma se estampa en el recuadro «Firma del trabajador» de cada página, con una línea que indica que se firmó desde esta herramienta y cuándo. Es una firma electrónica simple: no sustituye a una firma con certificado digital.</p>
+          </div>
+          <div>
+            <div class="block-label">Dibujar o subir una firma nueva</div>
+            <canvas class="firma-lienzo" id="firma-lienzo" aria-label="Zona para dibujar la firma"></canvas>
+            <div class="hint" id="firma-hint">Firma con el ratón o con el dedo dentro del recuadro.</div>
+            <div class="acciones">
+              <button class="btn" onclick="limpiarLienzo()">Borrar trazo</button>
+              <button class="btn" onclick="el('firma-archivo').click()">Subir imagen</button>
+              <input type="file" id="firma-archivo" accept="image/*" class="oculto" onchange="subirImagenFirma(this)">
+              <div class="derecha"><button class="btn btn-primary" id="btn-firma-guardar" onclick="guardarFirma()">Guardar firma</button></div>
+            </div>
+            <p class="texto" style="margin-top:12px">Si subes una foto de tu firma en papel, hazla sobre fondo blanco y bien iluminada: se quita el fondo automáticamente y verás el resultado en el recuadro antes de guardarla.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═════ ADMINISTRACIÓN ═════ -->
+    <div id="vista-admin" class="oculto">
+      <div class="panel">
+        <div class="block-label">Administración · todos los trabajadores (solo lectura)</div>
+        <div class="form-grid" style="grid-template-columns: 1fr 200px 1fr;">
+          <div class="field"><label for="a-usuario">Trabajador</label><select id="a-usuario" onchange="pintarAdmin()"></select></div>
+          <div class="field"><label for="a-anio">Año</label><select id="a-anio" onchange="pintarAdmin()"></select></div>
+          <div class="field"><label>&nbsp;</label><span class="hint" id="a-estado"></span></div>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-label">Pendiente de enviar</div><div class="kpi-value" id="ak-pend">0,00 €</div><div class="kpi-sub" id="ak-pend-sub"></div></div>
+        <div class="kpi"><div class="kpi-label">Enviado</div><div class="kpi-value" id="ak-env">0,00 €</div><div class="kpi-sub" id="ak-env-sub"></div></div>
+        <div class="kpi"><div class="kpi-label">Liquidaciones</div><div class="kpi-value" id="ak-liq">0</div><div class="kpi-sub" id="ak-liq-sub"></div></div>
+        <div class="kpi"><div class="kpi-label">Km enviados</div><div class="kpi-value" id="ak-km">0</div><div class="kpi-sub">ida y vuelta</div></div>
+      </div>
+      <div class="panel">
+        <div class="block-label">Por trabajador</div>
+        <table class="hist-table" id="a-tabla"></table>
+      </div>
+      <div id="a-lista"></div>
     </div>
   </main>
 </div>
@@ -241,37 +411,39 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script>
-// ─── BACKEND (Cloudflare Worker: kilometraje-worker.js) ─────────────
-//   POST { accion:'login', usuario, pass } | { accion:'login', token }  → { ok, usuario, nombre, email, token }
-//   POST { accion:'config' }                        → { ok, tarifa, destinatario, empresa }
-//   POST { accion:'lugar', texto }                  → { ok, resultados:[{label,lat,lng}] }
-//   POST { accion:'distancia', origen, destino, origen_ll?, destino_ll? } → { ok, km }  (km solo de ida)
-//   POST { accion:'enviar', trabajador, nif, mes, desplazamientos, total_cliente, pdf_base64, confirmar_duplicado? }
-//   Todas (salvo login) llevan `token`. El login se valida contra la pestaña _usuarios (columna acceso_kilometraje).
+// ─── BACKEND (Cloudflare Worker: kilometraje-worker.js, versión 2) ──
+//   login · datos · lugar · distancia · guardar · borrar · enviar · reenviar · firma · admin
+//   Todas (salvo login) llevan `token`. El contrato completo está en la cabecera del Worker.
 const BACKEND = 'https://kilometraje-api.arquitectura-90b.workers.dev';
-// Token propio de esta herramienta (el del login antiguo, 'amal_token', lo firmaba Apps Script y no vale aquí).
 const CLAVE_TOKEN_SESION = 'amal_km_token';
+const CLAVE_TRABAJADOR = 'amal_km_trabajador';
 
 const MOTIVOS = ['Visita a cliente', 'Asistencia a obra', 'Reunión profesional'];
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const CLAVE_TRABAJADOR = 'amal_km_trabajador';
-const CLAVE_LUGARES = 'amal_km_lugares';
+const DIAS_CORTOS = ['lun','mar','mié','jue','vie','sáb','dom'];
+const MAX_FIRMA = 48000;
 
 // ─── ESTADO ─────────────────────────────────────────────────────────
-let TARIFA = 0.26;            // se sobrescribe con la de la pestaña _config
-let DESTINATARIO = '';
-let EMPRESA = 'AMAL Real Estate, S.L.';
-let MES = '';
-let VIAJES = [];              // { id, origen, destino, motivo, kmIda, fechas:[iso], calc:'', collapsed, vista:'YYYY-MM' (mes que muestra el calendario) }
-let SEQ = 0;
-let NOMBRE_LOGIN = '';
+let TARIFA = 0.26, DESTINATARIO = '', EMPRESA = 'AMAL Real Estate, S.L.';
+let HOY = '';                 // aaaa-mm-dd de Madrid (lo da el servidor)
+let USUARIO = '', NOMBRE_LOGIN = '', ES_ADMIN = false;
+let PERFIL = { trabajador: '', nif: '' };
+let FIRMA = '';               // data URL PNG de la firma guardada ('' si no hay)
+let VIAJES = [];              // { id, fecha, origen, destino, motivo, km_ida, km, estado, envio, importe, editable }
+let LIQ = [];                 // liquidaciones enviadas por el usuario
+let FREC = [];                // trayectos habituales
+let CAL_MES = '';             // mes que se ve en el calendario (aaaa-mm)
+let SEL = new Set();          // días marcados en el calendario
+let ED = null;                // viaje que se está editando
+let ENV_SEL = new Set();      // ids marcados para enviar
+let ADMIN = null;             // datos de la vista de administración
+let VISTA = 'viajes';
 
 // ─── LOGIN ──────────────────────────────────────────────────────────
 function doLogin() {
-  const u = document.getElementById('login-user').value.trim();
-  const p = document.getElementById('login-pass').value;
-  const btn = document.getElementById('login-btn');
-  const errorEl = document.getElementById('login-error');
+  const u = el('login-user').value.trim();
+  const p = el('login-pass').value;
+  const btn = el('login-btn'), errorEl = el('login-error');
   errorEl.style.display = 'none';
   btn.disabled = true; btn.textContent = 'Comprobando…';
   fetch(BACKEND, { method: 'POST', body: JSON.stringify({ accion: 'login', usuario: u, pass: p }) })
@@ -279,7 +451,7 @@ function doLogin() {
     .then(data => {
       if (data.ok) {
         if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token);
-        entrarApp(data.nombre);
+        entrarApp(data);
       } else {
         errorEl.textContent = data.motivo === 'sin_acceso' ? 'Tu usuario no tiene acceso a la herramienta de kilometraje.'
           : data.motivo === 'credenciales' ? 'Usuario o contraseña incorrectos'
@@ -302,23 +474,35 @@ function intentarSesionGuardada() {
     })
     .catch(() => null);
 }
-function entrarApp(nombre) {
-  NOMBRE_LOGIN = nombre || '';
-  document.getElementById('login-screen').style.display = 'none';
-  document.getElementById('app-wrapper').style.display = 'block';
-  iniciarFormulario();
-  cargarConfig();
+function entrarApp(data) {
+  USUARIO = data.usuario || ''; NOMBRE_LOGIN = data.nombre || ''; ES_ADMIN = !!data.admin;
+  el('login-screen').style.display = 'none';
+  el('app-wrapper').style.display = 'block';
+  el('tab-admin').classList.toggle('oculto', !ES_ADMIN);
+  cargarDatos();
 }
 function cerrarSesion() { localStorage.removeItem(CLAVE_TOKEN_SESION); location.reload(); }
 
 document.addEventListener('DOMContentLoaded', () => {
-  ['login-user','login-pass'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); }));
-  intentarSesionGuardada().then(data => { if (data) entrarApp(data.nombre); });
+  ['login-user', 'login-pass'].forEach(id => el(id).addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); }));
+  el('mcal').addEventListener('click', clicCalendario);
+  el('mcal').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.dia) { e.preventDefault(); clicCalendario(e); } });
+  el('mlista').addEventListener('click', e => { const b = e.target.closest('[data-viaje]'); if (b) abrirViaje(b.dataset.viaje); });
+  el('habituales').addEventListener('click', e => { const b = e.target.closest('[data-hab]'); if (b) usarHabitual(+b.dataset.hab); });
+  el('envio-filas').addEventListener('change', e => {
+    const c = e.target; if (c.type !== 'checkbox') return;
+    if (c.dataset.todos !== undefined) { marcarEnvio(c.checked ? 'todos' : 'ninguno'); return; }
+    if (c.checked) ENV_SEL.add(c.dataset.id); else ENV_SEL.delete(c.dataset.id);
+    pintarResumenEnvio();
+  });
+  iniciarLienzo();
+  intentarSesionGuardada().then(data => { if (data) entrarApp(data); });
 });
 
 // ─── COMUNICACIÓN CON EL BACKEND ────────────────────────────────────
-// Las peticiones van de una en una (también respeta el límite de 1 consulta/s de OpenStreetMap) y las que no
-// modifican nada se reintentan solas ante un fallo de red. `enviar` NO se reintenta: podría mandar el correo dos veces.
+// Las peticiones van de una en una (también respeta el límite de 1 consulta/s de OpenStreetMap). Las que solo
+// leen se reintentan solas ante un fallo de red; las que cambian algo NO (podrían duplicar viajes o correos).
+const ACCIONES_QUE_CAMBIAN = ['guardar', 'borrar', 'enviar', 'reenviar', 'firma'];
 let COLA = Promise.resolve();
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 function transporte(obj, reintentos) {
@@ -330,8 +514,7 @@ function transporte(obj, reintentos) {
     });
 }
 function post(obj) {
-  if (BACKEND.startsWith('PENDIENTE')) return Promise.reject(new Error('Falta la URL del backend (BACKEND) en el HTML.'));
-  const reintentos = obj.accion === 'enviar' ? 0 : 2;
+  const reintentos = ACCIONES_QUE_CAMBIAN.includes(obj.accion) ? 0 : 2;
   const tarea = () => {
     obj.token = localStorage.getItem(CLAVE_TOKEN_SESION) || '';
     return transporte(obj, reintentos).then(d => {
@@ -339,23 +522,45 @@ function post(obj) {
         localStorage.removeItem(CLAVE_TOKEN_SESION);
         alert(d.motivo === 'sin_acceso' ? 'Tu usuario ya no tiene acceso a esta herramienta.' : 'La sesión ha caducado. Vuelve a entrar.');
         location.reload();
-        return new Promise(() => {}); // no continúa: la página se recarga
+        return new Promise(() => {});
       }
       return d;
     });
   };
   const p = COLA.then(tarea, tarea);
-  COLA = p.catch(() => {});             // la cola sigue aunque una petición falle
+  COLA = p.catch(() => {});
   return p;
 }
-function cargarConfig() {
-  post({ accion: 'config' })
+
+function cargarDatos() {
+  el('cargando').classList.remove('oculto');
+  post({ accion: 'datos' })
     .then(d => {
-      if (!d.ok) throw new Error(d.error || 'No se pudo leer la configuración');
-      TARIFA = d.tarifa; DESTINATARIO = d.destinatario || ''; EMPRESA = d.empresa || EMPRESA;
-      refrescarTodo();
+      if (!d.ok) throw new Error(d.error || d.motivo || 'respuesta sin ok:true');
+      TARIFA = d.config.tarifa; DESTINATARIO = d.config.destinatario || ''; EMPRESA = d.config.empresa || EMPRESA;
+      HOY = d.hoy || isoLocal(new Date());
+      PERFIL = d.perfil || PERFIL; FIRMA = d.firma || '';
+      ES_ADMIN = !!d.admin; el('tab-admin').classList.toggle('oculto', !ES_ADMIN);
+      if (!CAL_MES) CAL_MES = HOY.slice(0, 7);
+      aplicarListas(d);
+      el('cargando').classList.add('oculto');
+      mostrarVista(VISTA);
     })
-    .catch(e => aviso('No se pudo cargar la configuración: ' + e.message, 'err'));
+    .catch(e => {
+      el('cargando').textContent = 'No se pudieron cargar tus viajes: ' + e.message;
+      el('cargando').insertAdjacentHTML('beforeend', ' <button class="enlace" onclick="cargarDatos()">Reintentar</button>');
+    });
+}
+// Tras cualquier cambio el servidor devuelve las listas completas del usuario.
+function aplicarListas(d) {
+  if (d.viajes) VIAJES = d.viajes;
+  if (d.liquidaciones) LIQ = d.liquidaciones;
+  if (d.frecuentes) FREC = d.frecuentes;
+  const vivos = new Set(VIAJES.filter(v => v.estado === 'pendiente').map(v => v.id));
+  ENV_SEL.forEach(id => { if (!vivos.has(id)) ENV_SEL.delete(id); });
+  pintarLugares();
+  refrescarViajes();
+  if (VISTA === 'hist') pintarHistorial();
 }
 
 // ─── FORMATO ────────────────────────────────────────────────────────
@@ -364,10 +569,20 @@ const fmtNum = n => Number(n).toLocaleString('es-ES', { minimumFractionDigits: 0
 const eur = n => Number(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const pad = n => String(n).padStart(2, '0');
 const fechaEs = iso => iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+const fechaCorta = iso => iso.slice(8) + '/' + iso.slice(5, 7);
 const mesTxt = mes => MESES[parseInt(mes.slice(5), 10) - 1] + ' ' + mes.slice(0, 4);
+const isoLocal = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const el = id => document.getElementById(id);
+const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function nombreArchivo(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, ''); }
+const normLugar = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/[^a-z0-9ñ]+/g, ' ').replace(/\b(espana|spain)\b/g, ' ').replace(/\s+/g, ' ').trim();
+const lugarCorto = s => String(s).split(',')[0].trim();
+const importeViaje = v => v.estado === 'enviado' ? v.importe : r2(v.km * TARIFA);
+const diaSemana = iso => DIAS_CORTOS[(new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8)).getDay() + 6) % 7];
+function sumarMes(mes, n) { let [y, m] = mes.split('-').map(Number); m += n; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return y + '-' + pad(m); }
+const finDeMes = mes => mes + '-' + pad(new Date(+mes.slice(0, 4), +mes.slice(5), 0).getDate());
 
 function aviso(txt, tipo) {
   const a = el('aviso');
@@ -376,33 +591,454 @@ function aviso(txt, tipo) {
   a.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-// ─── TRABAJADOR / MES ───────────────────────────────────────────────
-function iniciarFormulario() {
+// ─── VISTAS ─────────────────────────────────────────────────────────
+function mostrarVista(v) {
+  if (v === 'admin' && !ES_ADMIN) v = 'viajes';
+  VISTA = v;
+  ['viajes', 'hist', 'firma', 'admin'].forEach(x => el('vista-' + x).classList.toggle('oculto', x !== v));
+  el('pestanas').querySelectorAll('[data-vista]').forEach(b => b.classList.toggle('activo', b.dataset.vista === v));
+  aviso('');
+  if (v === 'viajes') refrescarViajes();
+  if (v === 'hist') pintarHistorial();
+  if (v === 'firma') { pintarFirmaGuardada(); ajustarLienzo(); }
+  if (v === 'admin') cargarAdmin();
+  if (window.sendHeight) setTimeout(window.sendHeight, 50);
+}
+
+// ─── MIS VIAJES: CALENDARIO ─────────────────────────────────────────
+function refrescarViajes() {
+  el('tarifa-txt').textContent = fmtNum(TARIFA) + ' €/km';
+  el('k-tarifa').textContent = fmtNum(TARIFA) + ' €';
+  pintarKpis(); pintarHabituales(); pintarCalendario(); pintarSel();
+  if (!el('bloque-envio').classList.contains('oculto')) pintarEnvio();
+}
+function pintarKpis() {
+  const pend = VIAJES.filter(v => v.estado === 'pendiente');
+  const delMes = VIAJES.filter(v => v.fecha.slice(0, 7) === CAL_MES);
+  const env = delMes.filter(v => v.estado === 'enviado');
+  el('k-pend').textContent = eur(r2(pend.reduce((s, v) => s + importeViaje(v), 0)));
+  el('k-pend-sub').textContent = plural(pend.length, 'viaje', 'viajes') + ' · ' + fmtNum(r2(pend.reduce((s, v) => s + v.km, 0))) + ' km';
+  el('k-mes-label').textContent = CAL_MES ? mesTxt(CAL_MES) : 'Este mes';
+  el('k-mes').textContent = eur(r2(delMes.reduce((s, v) => s + importeViaje(v), 0)));
+  el('k-mes-sub').textContent = plural(delMes.length, 'viaje', 'viajes') + ' · ' + fmtNum(r2(delMes.reduce((s, v) => s + v.km, 0))) + ' km';
+  el('k-env').textContent = eur(r2(env.reduce((s, v) => s + v.importe, 0)));
+  el('k-env-sub').textContent = plural(env.length, 'viaje enviado', 'viajes enviados');
+  el('btn-ir-enviar').textContent = pend.length ? 'Enviar pendientes (' + pend.length + ') →' : 'Enviar pendientes →';
+}
+function pintarHabituales() {
+  const ruta = f => normLugar(f.origen) + '|' + normLugar(f.destino);
+  const veces = {}; FREC.forEach(f => { veces[ruta(f)] = (veces[ruta(f)] || 0) + 1; });
+  el('habituales').innerHTML = FREC.length
+    ? '<span class="hab-label">Trayectos habituales</span>' + FREC.map((f, i) =>
+        `<button type="button" class="chip" data-hab="${i}" title="${escapeHtml(f.origen + ' → ' + f.destino + ' · ' + f.motivo)}"><b>${escapeHtml(lugarCorto(f.origen))} → ${escapeHtml(lugarCorto(f.destino))}</b> · ${fmtNum(f.km_ida * 2)} km${veces[ruta(f)] > 1 ? ' · ' + escapeHtml(f.motivo) : ''}</button>`).join('')
+    : '';
+}
+function textoChip(v) {
+  return `<span>${escapeHtml(lugarCorto(v.origen) + ' → ' + lugarCorto(v.destino))}</span><span class="vc-det">${fmtNum(v.km)} km · ${eur(importeViaje(v))}</span>`;
+}
+function pintarCalendario() {
+  if (!CAL_MES) return;
+  const [y, m] = CAL_MES.split('-').map(Number);
+  el('cal-titulo').textContent = MESES[m - 1] + ' ' + y;
+  const dias = new Date(y, m, 0).getDate();
+  const primero = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const porDia = {};
+  VIAJES.forEach(v => { if (v.fecha.slice(0, 7) === CAL_MES) (porDia[v.fecha] = porDia[v.fecha] || []).push(v); });
+  let h = DIAS_CORTOS.map(d => `<div class="mcal-h">${d}</div>`).join('');
+  for (let i = 0; i < primero; i++) h += '<div class="mcal-d fuera"></div>';
+  for (let d = 1; d <= dias; d++) {
+    const iso = CAL_MES + '-' + pad(d);
+    const lista = porDia[iso] || [];
+    const futuro = HOY && iso > HOY;
+    const cls = ['mcal-d', (primero + d - 1) % 7 >= 5 ? 'we' : '', iso === HOY ? 'hoy' : '', futuro ? 'futuro' : '', SEL.has(iso) ? 'sel' : ''].filter(Boolean).join(' ');
+    const etiqueta = d + ' de ' + MESES[m - 1] + (lista.length ? ', ' + plural(lista.length, 'viaje', 'viajes') : '') + (SEL.has(iso) ? ', marcado' : '');
+    h += `<div class="${cls}" data-dia="${iso}" ${futuro ? 'aria-disabled="true"' : 'role="button" tabindex="0"'} aria-label="${etiqueta}">` +
+      `<span class="mcal-n">${d}</span>` +
+      lista.map(v => `<button type="button" class="vchip ${v.estado === 'enviado' ? 'env' : 'pend'}" data-viaje="${escapeHtml(v.id)}" title="${escapeHtml(v.origen + ' → ' + v.destino + ' · ' + v.motivo + ' · ' + fmtNum(v.km) + ' km · ' + eur(importeViaje(v)) + (v.estado === 'enviado' ? ' · enviado' : ' · pendiente'))}">${textoChip(v)}</button>`).join('') +
+      (lista.length ? `<span class="puntos">${lista.map(v => `<i class="punto ${v.estado === 'enviado' ? 'env' : 'pend'}"></i>`).join('')}</span>` : '') +
+      '</div>';
+  }
+  const resto = (7 - (primero + dias) % 7) % 7;
+  for (let i = 0; i < resto; i++) h += '<div class="mcal-d fuera"></div>';
+  el('mcal').innerHTML = h;
+  pintarListaMes(porDia);
+}
+// En el móvil, debajo de la cuadrícula: lista de viajes del mes (o de los días marcados)
+function pintarListaMes(porDia) {
+  const dias = Object.keys(porDia).sort();
+  const filtrados = SEL.size ? dias.filter(d => SEL.has(d)) : dias;
+  const items = [];
+  filtrados.forEach(d => porDia[d].forEach(v => items.push(
+    `<button type="button" class="mitem" data-viaje="${escapeHtml(v.id)}"><span class="mfecha">${diaSemana(d)} ${fechaCorta(d)}</span>` +
+    `<span class="mruta">${escapeHtml(v.origen)} → ${escapeHtml(v.destino)}</span>` +
+    `<span class="pill ${v.estado === 'enviado' ? 'env' : 'pend'}">${v.estado === 'enviado' ? 'Enviado' : fmtNum(v.km) + ' km'}</span><span class="mimp">${eur(importeViaje(v))}</span></button>`)));
+  el('mlista').innerHTML = items.length ? items.join('') : `<div class="mvacio">${SEL.size ? 'Sin viajes en los días marcados.' : 'Sin viajes en ' + mesTxt(CAL_MES) + '.'}</div>`;
+}
+function clicCalendario(e) {
+  const chip = e.target.closest('.vchip');
+  if (chip) { abrirViaje(chip.dataset.viaje); return; }
+  const dia = e.target.closest('[data-dia]');
+  if (!dia || dia.classList.contains('futuro')) return;
+  const iso = dia.dataset.dia;
+  if (SEL.has(iso)) SEL.delete(iso); else SEL.add(iso);
+  pintarCalendario(); pintarSel();
+  const nuevo = el('mcal').querySelector(`[data-dia="${iso}"]`);
+  if (nuevo && e.type === 'keydown') nuevo.focus();
+}
+function pintarSel() {
+  const n = SEL.size;
+  el('sel-barra').classList.toggle('visible', n > 0);
+  el('sel-info').textContent = n ? plural(n, 'día marcado', 'días marcados') + ': ' + [...SEL].sort().map(fechaCorta).join(', ') : '';
+}
+function limpiarSel() { SEL.clear(); pintarCalendario(); pintarSel(); }
+function moverMes(n) { CAL_MES = sumarMes(CAL_MES, n); pintarKpis(); pintarCalendario(); }
+function irHoy() { CAL_MES = HOY.slice(0, 7); pintarKpis(); pintarCalendario(); }
+
+// Trayecto habitual: con días marcados se añade directamente; sin días, abre el editor relleno.
+function usarHabitual(i) {
+  const f = FREC[i]; if (!f) return;
+  if (!SEL.size) {
+    abrirEditor({ origen: f.origen, destino: f.destino, motivo: f.motivo, kmIda: String(f.km_ida), fechas: [], habitual: true });
+    return;
+  }
+  const fechas = [...SEL].sort();
+  if (!confirmarRepetidos(f.origen, f.destino, fechas, null)) return;
+  guardarEnServidor({ fechas, origen: f.origen, destino: f.destino, motivo: f.motivo, km_ida: f.km_ida },
+    `Añadido «${lugarCorto(f.origen)} → ${lugarCorto(f.destino)}» a ${plural(fechas.length, 'día', 'días')}.`);
+}
+// Aviso si ese trayecto ya está apuntado en alguno de esos días (no lo impide: puede repetirse en el mismo día).
+function confirmarRepetidos(origen, destino, fechas, idExcluir) {
+  const o = normLugar(origen), d = normLugar(destino);
+  const rep = fechas.filter(f => VIAJES.some(v => v.id !== idExcluir && v.fecha === f && normLugar(v.origen) === o && normLugar(v.destino) === d));
+  return !rep.length || confirm('Ya tienes este trayecto apuntado el ' + rep.map(fechaCorta).join(', ') + '. ¿Añadirlo otra vez?');
+}
+
+// ─── EDITOR DE VIAJE ────────────────────────────────────────────────
+function abrirNuevo() {
+  abrirEditor({ fechas: [...SEL].sort() });
+}
+function abrirViaje(id) {
+  const v = VIAJES.find(x => x.id === id); if (!v) return;
+  if (v.estado !== 'pendiente' || !v.editable) {
+    const l = LIQ.find(x => x.id === v.envio);
+    aviso(`${fechaEs(v.fecha)} · ${v.origen} → ${v.destino} · ${fmtNum(v.km)} km · ${eur(v.importe)}. Enviado${l ? ' el ' + l.enviado + ' en la liquidación de ' + mesTxt(l.mes) : ''}: los viajes enviados no se pueden cambiar.`, '');
+    return;
+  }
+  abrirEditor({ id: v.id, origen: v.origen, destino: v.destino, motivo: v.motivo, kmIda: String(v.km_ida), fechas: [v.fecha], guardado: true });
+}
+function abrirEditor(datos) {
+  cerrarEnvio(true);
+  ED = Object.assign({ id: '', origen: '', destino: '', motivo: '', kmIda: '', fechas: [], calc: '', fuente: '',
+    oRes: null, dRes: null, oMsg: null, dMsg: null, oSeq: 0, dSeq: 0 }, datos);
+  ED.vista = (ED.fechas[0] || CAL_MES + '-01').slice(0, 7);
+  if (ED.kmIda) { ED.calc = sigViaje(ED); ED.fuente = ED.guardado ? 'guardado' : 'habitual'; }
+  pintarEditor();
+  el('editor').classList.remove('oculto');
+  el('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const primero = el('ed-origen'); if (primero && !ED.origen) primero.focus();
+}
+function cerrarEditor() {
+  ED = null;
+  el('editor').classList.add('oculto');
+  el('editor').innerHTML = '';
+  if (window.sendHeight) setTimeout(window.sendHeight, 50);
+}
+function pintarEditor() {
+  const v = ED;
+  const opts = '<option value="">Selecciona…</option>' + MOTIVOS.map(m => `<option value="${escapeHtml(m)}"${v.motivo === m ? ' selected' : ''}>${escapeHtml(m)}</option>`).join('');
+  el('editor').innerHTML = `
+    <div class="panel-head"><div class="panel-titulo">${v.id ? 'Editar viaje pendiente' : 'Nuevo viaje'}</div>
+      <button class="btn" onclick="cerrarEditor()">✕ Cerrar</button></div>
+    <div class="viaje-grid">
+      <div>
+        <div class="block-label">Trayecto</div>
+        <div class="viaje-form">
+          <div class="field"><label for="ed-origen">Origen</label>
+            <input type="text" id="ed-origen" list="lugares" autocomplete="off" placeholder="Municipio o dirección" value="${escapeHtml(v.origen)}" oninput="setCampo('origen', this.value)" onchange="resolver('o')">
+            <span class="hint" id="oh"></span><div class="chips" id="oa"></div></div>
+          <div class="field"><label for="ed-destino">Destino</label>
+            <input type="text" id="ed-destino" list="lugares" autocomplete="off" placeholder="Municipio o dirección" value="${escapeHtml(v.destino)}" oninput="setCampo('destino', this.value)" onchange="resolver('d')">
+            <span class="hint" id="dh"></span><div class="chips" id="da"></div></div>
+          <div class="field span2"><label for="ed-motivo">Motivo</label>
+            <select id="ed-motivo" onchange="setCampo('motivo', this.value)">${opts}</select></div>
+          <div class="viaje-km">
+            <div class="field"><label for="km">Km solo ida</label>
+              <div class="km-row">
+                <input type="number" id="km" min="0" step="0.1" inputmode="decimal" placeholder="0" value="${escapeHtml(v.kmIda)}" oninput="setCampo('kmIda', this.value)">
+                <button class="btn" id="calc" onclick="calcularKm(false)">Calcular</button>
+              </div>
+              <span class="hint" id="hint-km"></span></div>
+            <div class="field"><label for="kmt">Km ida y vuelta</label><input type="text" id="kmt" readonly tabindex="-1"></div>
+            <div class="field"><label for="imp">Importe por día</label><input type="text" id="imp" readonly tabindex="-1"></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="block-label">${v.id ? 'Día del viaje' : 'Días del viaje'}</div>
+        <div class="cal-nav"><button type="button" class="cal-nav-btn" onclick="cambiarVistaEd(-1)" aria-label="Mes anterior">‹</button><span class="cal-mes" id="ed-calmes"></span><button type="button" class="cal-nav-btn" onclick="cambiarVistaEd(1)" aria-label="Mes siguiente">›</button></div>
+        <div id="ed-cal"></div>
+        <div class="hint" id="ed-fechas" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="acciones">
+      ${v.id ? '<button class="btn btn-peligro" onclick="borrarViajeEditor()">Borrar viaje</button><button class="btn" onclick="duplicarEditor()">Duplicar en otros días</button>' : ''}
+      <div class="derecha"><span class="hint" id="ed-total" style="align-self:center"></span>
+        <button class="btn btn-primary" id="btn-guardar" onclick="guardarEditor()">${v.id ? 'Guardar cambios' : 'Guardar viaje'}</button></div>
+    </div>`;
+  pintarCalEd(); pintarLugar('o'); pintarLugar('d'); refrescarEditor();
+}
+function setCampo(k, val) {
+  if (!ED) return;
+  ED[k] = val;
+  if (k === 'kmIda') { ED.calc = ''; ED.fuente = ''; setHint('', ''); }
+  if (k === 'origen' || k === 'destino') {
+    const l = k === 'origen' ? 'o' : 'd';
+    ED[l + 'Res'] = null; ED[l + 'Msg'] = null; ED[l + 'Seq']++;
+    pintarLugar(l);
+  }
+  refrescarEditor();
+}
+function setHint(txt, tipo, html) {
+  const h = el('hint-km'); if (!h) return;
+  if (html) h.innerHTML = html; else h.textContent = txt || '';
+  h.className = 'hint' + (tipo ? ' ' + tipo : '');
+}
+const kmEd = () => r2((parseFloat(ED.kmIda) || 0) * 2);
+function refrescarEditor() {
+  if (!ED || !el('kmt')) return;
+  const km = kmEd(), n = ED.fechas.length;
+  el('kmt').value = km ? fmtNum(km) + ' km' : '';
+  el('imp').value = km ? eur(r2(km * TARIFA)) : '';
+  el('ed-fechas').textContent = n ? (ED.id ? 'Día: ' : 'Días: ') + ED.fechas.map(fechaCorta).join(', ') : 'Marca los días en que hiciste este viaje.';
+  el('ed-total').textContent = n && km ? plural(n, 'día', 'días') + ' · ' + fmtNum(r2(km * n)) + ' km · ' + eur(r2(km * TARIFA * n)) : '';
+  if (ED.calc && ED.calc !== sigViaje(ED)) setHint('Has cambiado el trayecto: vuelve a calcular los km.', 'warn');
+  else if (ED.calc && ED.fuente === 'historial') setHint('', 'ok', 'Mismos km que ya se usan para esta ruta. <button class="enlace" onclick="calcularKm(false, true)">Recalcular con el mapa</button>');
+  else if (ED.calc && ED.fuente === 'mapa') setHint('Calculado con el mapa (ruta más rápida). Puedes corregirlo a mano.', 'ok');
+  else if (ED.calc && ED.fuente === 'habitual') setHint('Km de tu trayecto habitual.', 'ok');
+}
+function pintarCalEd() {
+  const cont = el('ed-cal'); if (!cont || !ED) return;
+  const [y, m] = ED.vista.split('-').map(Number);
+  el('ed-calmes').textContent = MESES[m - 1] + ' ' + y;
+  const dias = new Date(y, m, 0).getDate();
+  const primero = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const ocupados = new Set(VIAJES.map(v => v.fecha));
+  let h = '<div class="cal">' + ['L','M','X','J','V','S','D'].map(d => `<span class="cal-h">${d}</span>`).join('');
+  for (let i = 0; i < primero; i++) h += '<span></span>';
+  for (let d = 1; d <= dias; d++) {
+    const iso = ED.vista + '-' + pad(d);
+    const cls = ['cal-d', ED.fechas.includes(iso) ? 'sel' : '', (primero + d - 1) % 7 >= 5 ? 'we' : '', ocupados.has(iso) ? 'tiene' : ''].filter(Boolean).join(' ');
+    h += `<button type="button" class="${cls}" ${HOY && iso > HOY ? 'disabled' : ''} onclick="toggleDiaEd('${iso}')" aria-pressed="${ED.fechas.includes(iso)}">${d}</button>`;
+  }
+  cont.innerHTML = h + '</div>';
+}
+function cambiarVistaEd(n) { if (!ED) return; ED.vista = sumarMes(ED.vista, n); pintarCalEd(); }
+function toggleDiaEd(iso) {
+  if (!ED) return;
+  if (ED.id) ED.fechas = [iso];                                   // un pendiente es un solo día: se mueve
+  else ED.fechas = ED.fechas.includes(iso) ? ED.fechas.filter(f => f !== iso) : ED.fechas.concat(iso).sort();
+  pintarCalEd(); refrescarEditor();
+}
+function duplicarEditor() {
+  if (!ED) return;
+  const base = { origen: ED.origen, destino: ED.destino, motivo: ED.motivo, kmIda: ED.kmIda, fechas: [], guardado: true };
+  abrirEditor(base);
+  aviso('Marca los días en los que repetir este viaje y pulsa «Guardar viaje».', '');
+}
+function validarEditor() {
+  const v = ED;
+  if (!v.origen.trim()) return 'Falta el origen.';
+  if (!v.destino.trim()) return 'Falta el destino.';
+  if (!v.motivo) return 'Elige el motivo.';
+  if (!(parseFloat(v.kmIda) > 0)) return 'Faltan los km (usa «Calcular» o escríbelos).';
+  if (!v.fechas.length) return 'Marca al menos un día.';
+  if (v.calc && v.calc !== sigViaje(v)) return 'Has cambiado el trayecto: vuelve a calcular los km o escríbelos a mano.';
+  return '';
+}
+function guardarEditor() {
+  if (!ED) return;
+  aviso('');
+  const err = validarEditor(); if (err) { aviso(err, 'err'); return; }
+  if (!confirmarRepetidos(ED.origen, ED.destino, ED.fechas, ED.id || null)) return;
+  const n = ED.fechas.length;
+  const msg = ED.id ? 'Viaje actualizado.' : `Viaje guardado en ${plural(n, 'día', 'días')}. Queda pendiente hasta que lo envíes.`;
+  const btn = el('btn-guardar'); btn.disabled = true; btn.textContent = 'Guardando…';
+  guardarEnServidor({ id: ED.id || undefined, fechas: ED.fechas, origen: ED.origen.trim(), destino: ED.destino.trim(), motivo: ED.motivo, km_ida: parseFloat(ED.kmIda) }, msg, true)
+    .finally(() => { const b = el('btn-guardar'); if (b) { b.disabled = false; b.textContent = ED && ED.id ? 'Guardar cambios' : 'Guardar viaje'; } });
+}
+function guardarEnServidor(viaje, msg, desdeEditor) {
+  return post({ accion: 'guardar', viaje })
+    .then(d => {
+      if (!d.ok) throw new Error(d.error || 'respuesta sin ok:true');
+      viaje.fechas.forEach(f => SEL.delete(f));
+      if (desdeEditor) cerrarEditor();
+      CAL_MES = viaje.fechas[viaje.fechas.length - 1].slice(0, 7);
+      aplicarListas(d);
+      aviso(msg, 'ok');
+    })
+    .catch(e => aviso('No se pudo guardar: ' + e.message, 'err'));
+}
+function borrarViajeEditor() {
+  if (!ED || !ED.id) return;
+  if (!confirm('¿Borrar este viaje del ' + fechaEs(ED.fechas[0]) + '?')) return;
+  post({ accion: 'borrar', ids: [ED.id] })
+    .then(d => {
+      if (!d.ok) throw new Error(d.error || 'respuesta sin ok:true');
+      cerrarEditor(); aplicarListas(d); aviso('Viaje borrado.', 'ok');
+    })
+    .catch(e => aviso('No se pudo borrar: ' + e.message, 'err'));
+}
+
+// ─── LUGARES Y KM ───────────────────────────────────────────────────
+const sigViaje = v => [v.origen.trim().toLowerCase(), v.destino.trim().toLowerCase(), v.oRes ? v.oRes.sel : '', v.dRes ? v.dRes.sel : ''].join('|');
+function pintarLugares() {
+  const vistos = new Set(), l = [];
+  VIAJES.slice().sort((a, b) => a.fecha < b.fecha ? 1 : -1).forEach(v => [v.origen, v.destino].forEach(x => {
+    const k = normLugar(x); if (x && !vistos.has(k)) { vistos.add(k); l.push(x); }
+  }));
+  el('lugares').innerHTML = l.slice(0, 40).map(x => `<option value="${escapeHtml(x)}">`).join('');
+}
+function pintarLugar(l) {
+  if (!ED) return;
+  const h = el(l + 'h'), a = el(l + 'a'); if (!h) return;
+  const res = ED[l + 'Res'], msg = ED[l + 'Msg'];
+  if (res) {
+    h.textContent = '✓ ' + res.alts[res.sel].label; h.className = 'hint ok';
+    a.innerHTML = res.alts.length > 1
+      ? '<span class="hint">¿Otro?</span>' + res.alts.map((x, i) => i === res.sel ? '' :
+          `<button type="button" class="chip" onclick="elegirLugar('${l}', ${i})">${escapeHtml(x.label)}</button>`).join('')
+      : '';
+  } else {
+    h.textContent = msg ? msg[0] : ''; h.className = 'hint' + (msg && msg[1] ? ' ' + msg[1] : '');
+    a.innerHTML = (msg && msg[2] === 'retry') ? `<button type="button" class="chip" onclick="resolver('${l}')">↻ Reintentar</button>` : '';
+  }
+}
+function elegirLugar(l, i) {
+  if (!ED || !ED[l + 'Res']) return;
+  ED[l + 'Res'].sel = i;
+  pintarLugar(l);
+  autoCalcular(true);
+}
+// Al salir del campo: se pregunta al mapa qué lugar es. Si hay varios candidatos, se muestran los otros para cambiar.
+function resolver(l) {
+  if (!ED) return;
+  const txt = ED[l === 'o' ? 'origen' : 'destino'].trim();
+  if (!txt) { ED[l + 'Res'] = null; ED[l + 'Msg'] = null; pintarLugar(l); return; }
+  if (ED[l + 'Res']) return;
+  const seq = ++ED[l + 'Seq'], yo = ED;
+  ED[l + 'Msg'] = ['Buscando…', '']; pintarLugar(l);
+  // Con los dos textos escritos se intentan ya los km (si la ruta está en el historial, salen sin esperar al mapa)
+  autoCalcular(false);
+  post({ accion: 'lugar', texto: txt })
+    .then(r => {
+      if (ED !== yo || seq !== ED[l + 'Seq']) return;
+      if (!r.ok) throw new Error(r.error || 'No se pudo comprobar el lugar');
+      if (!r.resultados || !r.resultados.length) {
+        ED[l + 'Res'] = null;
+        ED[l + 'Msg'] = ['No se encuentra este lugar. Prueba con el municipio o una dirección más completa.', 'err'];
+        pintarLugar(l); return;
+      }
+      const antes = sigViaje(ED);
+      ED[l + 'Res'] = { sel: 0, alts: r.resultados }; ED[l + 'Msg'] = null;
+      if (ED.calc === antes) ED.calc = sigViaje(ED);               // los km ya calculados siguen valiendo
+      pintarLugar(l); refrescarEditor();
+    })
+    .catch(e => {
+      if (ED !== yo || seq !== ED[l + 'Seq']) return;
+      ED[l + 'Res'] = null; ED[l + 'Msg'] = [e.message, 'err', 'retry']; pintarLugar(l);
+    });
+}
+// Calcula solo si no hay km escritos a mano (o si los que hay salieron de un cálculo).
+function autoCalcular(cambioLugar) {
+  if (!ED || !ED.origen.trim() || !ED.destino.trim()) return;
+  if (!ED.kmIda || (ED.calc && (cambioLugar || ED.calc !== sigViaje(ED)))) calcularKm(true);
+}
+function calcularKm(auto, forzar) {
+  if (!ED) return;
+  const o = ED.origen.trim(), d = ED.destino.trim();
+  if (!o || !d) { if (!auto) setHint('Escribe origen y destino primero.', 'err'); return; }
+  const req = { accion: 'distancia', origen: o, destino: d, forzar: !!forzar };
+  if (ED.oRes) { const x = ED.oRes.alts[ED.oRes.sel]; req.origen_ll = [x.lat, x.lng]; }
+  if (ED.dRes) { const x = ED.dRes.alts[ED.dRes.sel]; req.destino_ll = [x.lat, x.lng]; }
+  const sig = sigViaje(ED), yo = ED;
+  const btn = el('calc'); if (btn) { btn.disabled = true; btn.textContent = 'Calculando…'; }
+  setHint('');
+  post(req)
+    .then(r => {
+      if (ED !== yo) return;
+      const textos = s => s.split('|').slice(0, 2).join('|');
+      if (textos(sigViaje(ED)) !== textos(sig)) return;              // el trayecto cambió mientras se calculaba
+      if (!r.ok) throw new Error(r.error || 'No se pudo calcular');
+      ED.kmIda = String(r.km); ED.calc = sigViaje(ED); ED.fuente = r.fuente || 'mapa';
+      el('km').value = r.km;
+      refrescarEditor();
+    })
+    .catch(e => { if (ED === yo) setHint(e.message, 'err'); })
+    .finally(() => { const b = el('calc'); if (b) { b.disabled = false; b.textContent = 'Calcular'; } });
+}
+
+// ─── ENVÍO DE PENDIENTES ────────────────────────────────────────────
+function mesLiquidacionPorDefecto() {
+  // En los primeros días del mes se propone el mes anterior.
+  return +HOY.slice(8) <= 10 ? sumarMes(HOY.slice(0, 7), -1) : HOY.slice(0, 7);
+}
+function abrirEnvio() {
+  const pend = VIAJES.filter(v => v.estado === 'pendiente');
+  if (!pend.length) { aviso('No tienes viajes pendientes de enviar.', ''); return; }
+  cerrarEditor();
   let guardado = {};
   try { guardado = JSON.parse(localStorage.getItem(CLAVE_TRABAJADOR) || '{}'); } catch (e) {}
-  el('f-nombre').value = guardado.nombre || NOMBRE_LOGIN || '';
-  el('f-nif').value = guardado.nif || '';
-  // Se rellena a final de mes; en los primeros días del mes se propone el mes anterior.
-  const hoy = new Date();
-  let y = hoy.getFullYear(), m = hoy.getMonth() + 1;
-  if (hoy.getDate() <= 10) { m--; if (m === 0) { m = 12; y--; } }
-  MES = y + '-' + pad(m);
-  el('f-mes').value = MES;
-  cargarLugares();
-  if (!VIAJES.length) nuevoViaje(); else renderViajes();
-  refrescarTodo();
+  el('f-nombre').value = el('f-nombre').value || PERFIL.trabajador || guardado.nombre || NOMBRE_LOGIN || '';
+  el('f-nif').value = el('f-nif').value || PERFIL.nif || guardado.nif || '';
+  if (!el('f-mes').value) el('f-mes').value = mesLiquidacionPorDefecto();
+  ENV_SEL = new Set(pend.map(v => v.id));
+  el('f-firmar').checked = !!FIRMA;
+  el('bloque-calendario').classList.add('oculto');
+  el('bloque-envio').classList.remove('oculto');
+  pintarEnvio();
+  el('bloque-envio').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function cerrarEnvio(silencioso) {
+  el('bloque-envio').classList.add('oculto');
+  el('bloque-calendario').classList.remove('oculto');
+  if (!silencioso && window.sendHeight) setTimeout(window.sendHeight, 50);
+}
+function pendientesOrdenados() { return VIAJES.filter(v => v.estado === 'pendiente').sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0); }
+function pintarEnvio() {
+  const pend = pendientesOrdenados();
+  const mes = el('f-mes').value;
+  el('btn-hasta-mes').textContent = mes ? 'Solo hasta fin de ' + mesTxt(mes) : 'Solo hasta fin del mes';
+  const todos = pend.length && pend.every(v => ENV_SEL.has(v.id));
+  el('envio-filas').innerHTML = (pend.length ? `<tr><td class="chk"><input type="checkbox" data-todos ${todos ? 'checked' : ''} aria-label="Marcar todos"></td><td colspan="5" class="hint" style="padding-top:11px">${plural(pend.length, 'viaje pendiente', 'viajes pendientes')}</td></tr>` : '') +
+    pend.map(v => `<tr><td class="chk"><input type="checkbox" data-id="${escapeHtml(v.id)}" ${ENV_SEL.has(v.id) ? 'checked' : ''} aria-label="Incluir el viaje del ${fechaEs(v.fecha)}"></td>` +
+      `<td>${diaSemana(v.fecha)} ${fechaEs(v.fecha)}</td><td>${escapeHtml(v.origen)} – ${escapeHtml(v.destino)}</td><td>${escapeHtml(v.motivo)}</td>` +
+      `<td class="num">${fmtNum(v.km)} km</td><td class="num">${eur(r2(v.km * TARIFA))}</td></tr>`).join('');
+  el('txt-firmar').innerHTML = FIRMA ? 'Firmar el PDF con mi firma guardada' : 'Firmar el PDF (aún no tienes firma guardada: <button class="enlace" onclick="mostrarVista(\'firma\')">crearla</button>)';
+  el('f-firmar').disabled = !FIRMA;
+  if (!FIRMA) el('f-firmar').checked = false;
+  pintarResumenEnvio();
+}
+function marcarEnvio(modo) {
+  const pend = pendientesOrdenados();
+  const mes = el('f-mes').value;
+  if (modo === 'todos') ENV_SEL = new Set(pend.map(v => v.id));
+  else if (modo === 'ninguno') ENV_SEL = new Set();
+  else if (modo === 'hasta') {
+    if (!mes) { aviso('Elige primero el mes de liquidación.', 'err'); return; }
+    ENV_SEL = new Set(pend.filter(v => v.fecha <= finDeMes(mes)).map(v => v.id));
+  }
+  pintarEnvio();
+}
+function seleccionEnvio() { return pendientesOrdenados().filter(v => ENV_SEL.has(v.id)); }
+function pintarResumenEnvio() {
+  const s = seleccionEnvio();
+  const km = r2(s.reduce((a, v) => a + v.km, 0)), total = r2(s.reduce((a, v) => a + r2(v.km * TARIFA), 0));
+  el('envio-resumen').textContent = s.length ? plural(s.length, 'desplazamiento', 'desplazamientos') + ' · ' + fmtNum(km) + ' km · ' + eur(total) : 'Ningún viaje marcado';
+  const cab = el('envio-filas').querySelector('[data-todos]');
+  if (cab) cab.checked = s.length && s.length === pendientesOrdenados().length;
 }
 function guardarTrabajador() {
   try { localStorage.setItem(CLAVE_TRABAJADOR, JSON.stringify({ nombre: el('f-nombre').value.trim(), nif: el('f-nif').value.trim() })); } catch (e) {}
-}
-function onMesChange() {
-  const nuevo = el('f-mes').value;
-  if (!nuevo) { el('f-mes').value = MES; return; }
-  if (nuevo === MES) return;
-  MES = nuevo;
-  VIAJES.forEach(v => v.vista = nuevo);   // las fechas ya marcadas se conservan
-  renderViajes();
-  refrescarTodo();
 }
 function nifValido(s) {
   s = String(s).toUpperCase().replace(/[\s-]/g, '');
@@ -414,309 +1050,76 @@ function nifValido(s) {
   return false;
 }
 const nifLimpio = () => el('f-nif').value.toUpperCase().replace(/[\s-]/g, '');
-
-// ─── LUGARES (sugerencias de origen/destino ya usados) ──────────────
-function cargarLugares() {
-  let l = [];
-  try { l = JSON.parse(localStorage.getItem(CLAVE_LUGARES) || '[]'); } catch (e) {}
-  el('lugares').innerHTML = l.map(x => `<option value="${escapeHtml(x)}">`).join('');
-}
-function recordarLugares() {
-  let l = [];
-  try { l = JSON.parse(localStorage.getItem(CLAVE_LUGARES) || '[]'); } catch (e) {}
-  VIAJES.forEach(v => [v.origen.trim(), v.destino.trim()].forEach(x => { if (x) { l = l.filter(y => y.toLowerCase() !== x.toLowerCase()); l.unshift(x); } }));
-  try { localStorage.setItem(CLAVE_LUGARES, JSON.stringify(l.slice(0, 40))); } catch (e) {}
-  cargarLugares();
-}
-
-// ─── VIAJES ─────────────────────────────────────────────────────────
-const get = id => VIAJES.find(v => v.id === id);
-const kmTotal = v => r2((parseFloat(v.kmIda) || 0) * 2);          // siempre ida y vuelta
-const impFecha = v => r2(kmTotal(v) * TARIFA);
-
-function nuevoViaje() {
-  VIAJES.push({ id: ++SEQ, origen: '', destino: '', motivo: '', kmIda: '', fechas: [], calc: '', collapsed: false, vista: MES, oRes: null, dRes: null, oMsg: null, dMsg: null, oSeq: 0, dSeq: 0 });
-  renderViajes();
-  const last = VIAJES[VIAJES.length - 1];
-  const nodo = el('v-' + last.id);
-  if (nodo && VIAJES.length > 1) nodo.scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-function quitarViaje(ev, id) {
-  ev.stopPropagation();
-  const v = get(id);
-  if (!v) return;
-  if ((v.origen || v.destino || v.kmIda || v.fechas.length) && !confirm('¿Eliminar este viaje?')) return;
-  VIAJES = VIAJES.filter(x => x.id !== id);
-  renderViajes();
-  refrescarTodo();
-}
-function toggleCard(id) {
-  const v = get(id); if (!v) return;
-  v.collapsed = !v.collapsed;
-  el('v-' + id).classList.toggle('collapsed', v.collapsed);
-}
-
-function cardHtml(v) {
-  const id = v.id;
-  const opts = '<option value="">Selecciona…</option>' + MOTIVOS.map(m => `<option value="${escapeHtml(m)}"${v.motivo === m ? ' selected' : ''}>${escapeHtml(m)}</option>`).join('');
-  return `
-  <div class="vivienda-card${v.collapsed ? ' collapsed' : ''}" id="v-${id}">
-    <div class="vivienda-head" onclick="toggleCard(${id})">
-      <div class="vh-left"><span class="vivienda-code" id="code-${id}"></span><span class="vivienda-cliente" id="sub-${id}"></span></div>
-      <div class="vivienda-meta">
-        <span class="pills" id="meta-${id}"></span>
-        <button class="pdf-btn" onclick="quitarViaje(event, ${id})">✕ Eliminar</button>
-        <span class="caret">▾</span>
-      </div>
-    </div>
-    <div class="vivienda-body">
-      <div class="viaje-grid">
-        <div>
-          <div class="block-label">Trayecto</div>
-          <div class="viaje-form">
-            <div class="field"><label>Origen</label>
-              <input type="text" list="lugares" autocomplete="off" placeholder="Municipio o dirección" value="${escapeHtml(v.origen)}" oninput="setCampo(${id}, 'origen', this.value)" onchange="resolver(${id}, 'o')">
-              <span class="hint" id="oh-${id}"></span><div class="chips" id="oa-${id}"></div></div>
-            <div class="field"><label>Destino</label>
-              <input type="text" list="lugares" autocomplete="off" placeholder="Municipio o dirección" value="${escapeHtml(v.destino)}" oninput="setCampo(${id}, 'destino', this.value)" onchange="resolver(${id}, 'd')">
-              <span class="hint" id="dh-${id}"></span><div class="chips" id="da-${id}"></div></div>
-            <div class="field span2"><label>Motivo</label>
-              <select onchange="setCampo(${id}, 'motivo', this.value)">${opts}</select></div>
-            <div class="viaje-km">
-              <div class="field"><label>Km solo ida</label>
-                <div class="km-row">
-                  <input type="number" id="km-${id}" min="0" step="0.1" inputmode="decimal" placeholder="0" value="${escapeHtml(v.kmIda)}" oninput="setCampo(${id}, 'kmIda', this.value)">
-                  <button class="btn" id="calc-${id}" onclick="calcularKm(${id})">Calcular</button>
-                </div>
-                <span class="hint" id="hint-${id}"></span></div>
-              <div class="field"><label>Km ida y vuelta</label><input type="text" id="kmt-${id}" readonly tabindex="-1"></div>
-              <div class="field"><label>Importe por fecha</label><input type="text" id="imp-${id}" readonly tabindex="-1"></div>
-            </div>
-          </div>
-        </div>
-        <div>
-          <div class="block-label">Fechas del viaje</div>
-          <div class="cal-nav"><button type="button" class="cal-nav-btn" onclick="cambiarVista(${id}, -1)" title="Mes anterior">‹</button><span class="cal-mes" id="calmes-${id}"></span><button type="button" class="cal-nav-btn" onclick="cambiarVista(${id}, 1)" title="Mes siguiente">›</button></div>
-          <div id="cal-${id}"></div>
-          <div class="hint" id="fechas-${id}" style="margin-top:10px"></div>
-        </div>
-      </div>
-    </div>
-  </div>`;
-}
-
-function renderViajes() {
-  el('cards-container').innerHTML = VIAJES.map(cardHtml).join('');
-  el('empty-state').style.display = VIAJES.length ? 'none' : 'block';
-  VIAJES.forEach(v => { pintarCal(v); pintarLugar(v.id, 'o'); pintarLugar(v.id, 'd'); refrescar(v.id); });
-  refrescarKpis();
-}
-
-function setCampo(id, k, val) {
-  const v = get(id); if (!v) return;
-  v[k] = val;
-  if (k === 'kmIda') { v.calc = ''; setHint(id, ''); }
-  if (k === 'origen' || k === 'destino') {
-    const l = k === 'origen' ? 'o' : 'd';
-    v[l + 'Res'] = null; v[l + 'Msg'] = null; v[l + 'Seq']++;   // invalida respuestas en curso
-    pintarLugar(id, l);
-  }
-  refrescar(id);
-}
-
-function setHint(id, txt, tipo) {
-  const h = el('hint-' + id); if (!h) return;
-  h.textContent = txt || ''; h.className = 'hint' + (tipo ? ' ' + tipo : '');
-}
-
-function refrescar(id) {
-  const v = get(id); if (!v || !el('code-' + id)) return;
-  const n = v.fechas.length;
-  const o = v.origen.trim(), d = v.destino.trim();
-  el('code-' + id).textContent = 'Viaje ' + (VIAJES.indexOf(v) + 1);
-  el('sub-' + id).textContent = (o && d) ? o + ' → ' + d : 'Sin completar';
-  const km = kmTotal(v);
-  el('kmt-' + id).value = km ? fmtNum(km) + ' km' : '';
-  el('imp-' + id).value = km ? eur(impFecha(v)) : '';
-  el('meta-' + id).innerHTML =
-    `<span class="pill">${n} fecha${n === 1 ? '' : 's'}</span><span class="pill">${fmtNum(r2(km * n))} km</span><span class="pill">${eur(r2(impFecha(v) * n))}</span>`;
-  el('fechas-' + id).textContent = n ? 'Fechas: ' + v.fechas.map(f => f.slice(8) + '/' + f.slice(5, 7)).join(', ') : 'Marca los días en que se hizo este viaje.';
-  if (v.calc) {
-    if (v.calc !== sigViaje(v)) setHint(id, 'Has cambiado el trayecto: vuelve a calcular los km.', 'warn');
-    else setHint(id, 'Calculado con Google Maps (ruta más rápida). Puedes corregirlo a mano.', 'ok');
-  }
-  refrescarKpis();
-}
-
-// ─── CALENDARIO ─────────────────────────────────────────────────────
-function pintarCal(v) {
-  const cont = el('cal-' + v.id); if (!cont) return;
-  const vista = v.vista || MES;
-  const [y, m] = vista.split('-').map(Number);
-  el('calmes-' + v.id).textContent = MESES[m - 1] + ' ' + y;
-  const dias = new Date(y, m, 0).getDate();
-  const primero = (new Date(y, m - 1, 1).getDay() + 6) % 7; // lunes = 0
-  let h = '<div class="cal">' + ['L','M','X','J','V','S','D'].map(d => `<span class="cal-h">${d}</span>`).join('');
-  for (let i = 0; i < primero; i++) h += '<span></span>';
-  for (let d = 1; d <= dias; d++) {
-    const iso = vista + '-' + pad(d);
-    const sel = v.fechas.includes(iso);
-    const we = (primero + d - 1) % 7 >= 5;
-    h += `<button type="button" class="cal-d${sel ? ' sel' : ''}${we ? ' we' : ''}" onclick="toggleDia(${v.id}, '${iso}')">${d}</button>`;
-  }
-  cont.innerHTML = h + '</div>';
-}
-function cambiarVista(id, delta) {
-  const v = get(id); if (!v) return;
-  let [y, m] = (v.vista || MES).split('-').map(Number);
-  m += delta; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
-  v.vista = y + '-' + pad(m);
-  pintarCal(v);
-}
-function toggleDia(id, iso) {
-  const v = get(id); if (!v) return;
-  v.fechas = v.fechas.includes(iso) ? v.fechas.filter(f => f !== iso) : v.fechas.concat(iso).sort();
-  pintarCal(v);
-  refrescar(id);
-}
-
-// ─── COMPROBACIÓN DE LUGARES Y CÁLCULO DE KM (Google Maps vía backend) ──
-const sigViaje = v => [v.origen.trim().toLowerCase(), v.destino.trim().toLowerCase(), v.oRes ? v.oRes.sel : '', v.dRes ? v.dRes.sel : ''].join('|');
-
-function pintarLugar(id, l) {
-  const v = get(id), h = el(l + 'h-' + id), a = el(l + 'a-' + id);
-  if (!v || !h) return;
-  const res = v[l + 'Res'], msg = v[l + 'Msg'];
-  if (res) {
-    h.textContent = '✓ ' + res.alts[res.sel].label; h.className = 'hint ok';
-    a.innerHTML = res.alts.length > 1
-      ? '<span class="hint">¿Otro?</span>' + res.alts.map((x, i) => i === res.sel ? '' :
-          `<button type="button" class="chip" onclick="elegirLugar(${id}, '${l}', ${i})">${escapeHtml(x.label)}</button>`).join('')
-      : '';
-  } else {
-    h.textContent = msg ? msg[0] : ''; h.className = 'hint' + (msg && msg[1] ? ' ' + msg[1] : '');
-    a.innerHTML = (msg && msg[2] === 'retry') ? `<button type="button" class="chip" onclick="resolver(${id}, '${l}')">↻ Reintentar</button>` : '';
-  }
-}
-function elegirLugar(id, l, i) {
-  const v = get(id); if (!v || !v[l + 'Res']) return;
-  v[l + 'Res'].sel = i;
-  pintarLugar(id, l);
-  autoCalcular(id);
-}
-// Al salir del campo (o Enter): pregunta a Google qué lugar es. Si hay varios candidatos, muestra los otros para cambiar.
-function resolver(id, l) {
-  const v = get(id); if (!v) return;
-  const campo = l === 'o' ? 'origen' : 'destino';
-  const txt = v[campo].trim();
-  if (!txt) { v[l + 'Res'] = null; v[l + 'Msg'] = null; pintarLugar(id, l); return; }
-  if (v[l + 'Res']) return;                       // ya comprobado y sin cambios
-  const seq = ++v[l + 'Seq'];
-  v[l + 'Msg'] = ['Buscando…', '']; pintarLugar(id, l);
-  post({ accion: 'lugar', texto: txt })
-    .then(r => {
-      const w = get(id);
-      if (!w || seq !== w[l + 'Seq']) return;      // respuesta obsoleta: el texto ya cambió
-      if (!r.ok) throw new Error(r.error || 'No se pudo comprobar el lugar');
-      if (!r.resultados || !r.resultados.length) {
-        w[l + 'Res'] = null;
-        w[l + 'Msg'] = ['No se encuentra este lugar. Prueba con el municipio o una dirección más completa.', 'err'];
-        pintarLugar(id, l);
-        return;
-      }
-      w[l + 'Res'] = { sel: 0, alts: r.resultados }; w[l + 'Msg'] = null;
-      pintarLugar(id, l);
-      autoCalcular(id);
-    })
-    .catch(e => {
-      const w = get(id);
-      if (!w || seq !== w[l + 'Seq']) return;
-      w[l + 'Res'] = null; w[l + 'Msg'] = [e.message, 'err', 'retry']; pintarLugar(id, l);
-    });
-}
-// Con los dos lugares comprobados calcula solo, salvo que los km se hayan escrito a mano.
-function autoCalcular(id) {
-  const v = get(id); if (!v || !v.oRes || !v.dRes) return;
-  if (!v.kmIda || v.calc) calcularKm(id, true);
-}
-
-function calcularKm(id, auto) {
-  const v = get(id); if (!v) return;
-  const o = v.origen.trim(), d = v.destino.trim();
-  if (!o || !d) { if (!auto) setHint(id, 'Escribe origen y destino primero.', 'err'); return; }
-  const req = { accion: 'distancia', origen: o, destino: d };
-  if (v.oRes) { const x = v.oRes.alts[v.oRes.sel]; req.origen_ll = [x.lat, x.lng]; }
-  if (v.dRes) { const x = v.dRes.alts[v.dRes.sel]; req.destino_ll = [x.lat, x.lng]; }
-  const sig = sigViaje(v);
-  const btn = el('calc-' + id);
-  btn.disabled = true; btn.textContent = 'Calculando…'; setHint(id, '');
-  post(req)
-    .then(r => {
-      const w = get(id);
-      if (!w || sigViaje(w) !== sig) return;       // el trayecto cambió mientras se calculaba
-      if (!r.ok) throw new Error(r.error || 'No se pudo calcular');
-      w.kmIda = String(r.km);
-      w.calc = sig;
-      el('km-' + id).value = r.km;
-      refrescar(id);
-    })
-    .catch(e => setHint(id, e.message, 'err'))
-    .finally(() => { btn.disabled = false; btn.textContent = 'Calcular'; });
-}
-
-// ─── TOTALES ────────────────────────────────────────────────────────
-function desplazamientos() {
-  const out = [];
-  VIAJES.forEach((v, i) => v.fechas.forEach(f => out.push({
-    fecha: f, origen: v.origen.trim(), destino: v.destino.trim(), motivo: v.motivo,
-    km_ida: parseFloat(v.kmIda), km: kmTotal(v), importe: impFecha(v), viaje: i + 1
-  })));
-  out.sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.viaje - b.viaje);
-  return out;
-}
-function refrescarKpis() {
-  const d = desplazamientos();
-  el('k-desp').textContent = d.length;
-  el('k-viajes').textContent = VIAJES.filter(v => v.fechas.length).length + ' viaje(s) distinto(s)';
-  el('k-km').textContent = fmtNum(r2(d.reduce((s, x) => s + x.km, 0)));
-  el('k-total').textContent = eur(r2(d.reduce((s, x) => s + x.importe, 0)));
-  el('k-tarifa').textContent = fmtNum(TARIFA) + ' €';
-  el('k-mes').textContent = MES ? mesTxt(MES) : '';
-}
-function refrescarTodo() {
-  el('tarifa-txt').textContent = fmtNum(TARIFA) + ' €/km';
-  VIAJES.forEach(v => refrescar(v.id));
-  refrescarKpis();
-}
-
-// ─── VALIDACIÓN ─────────────────────────────────────────────────────
-function validar() {
+function validarEnvio() {
   if (el('f-nombre').value.trim().length < 3) return 'Falta el nombre del trabajador.';
   if (!nifValido(nifLimpio())) return 'El NIF/NIE no es válido (comprueba número y letra).';
-  if (!MES) return 'Elige el mes.';
-  if (!VIAJES.length) return 'Añade al menos un viaje.';
-  for (let i = 0; i < VIAJES.length; i++) {
-    const v = VIAJES[i], n = 'Viaje ' + (i + 1) + ': ';
-    if (!v.origen.trim()) return n + 'falta el origen.';
-    if (!v.destino.trim()) return n + 'falta el destino.';
-    if (!v.motivo) return n + 'elige el motivo.';
-    if (!(parseFloat(v.kmIda) > 0)) return n + 'faltan los km (usa «Calcular» o escríbelos).';
-    if (!v.fechas.length) return n + 'marca al menos una fecha.';
-  }
+  if (!el('f-mes').value) return 'Elige el mes de liquidación.';
+  if (!seleccionEnvio().length) return 'Marca al menos un viaje.';
   return '';
+}
+function ctxEnvio() {
+  const s = seleccionEnvio(), firmar = el('f-firmar').checked && !!FIRMA;
+  return { nombre: el('f-nombre').value.trim(), nif: nifLimpio(), mes: el('f-mes').value, tarifa: TARIFA,
+    D: s.map(v => ({ fecha: v.fecha, origen: v.origen, destino: v.destino, motivo: v.motivo, km_ida: v.km_ida, km: v.km, importe: r2(v.km * TARIFA) })),
+    firma: firmar ? FIRMA : '', firmaTxt: firmar ? 'Firmado electrónicamente por ' + el('f-nombre').value.trim() + ' (usuario ' + USUARIO + ') el ' + ahoraTxt() : '' };
+}
+function ahoraTxt() { const d = new Date(); return isoLocal(d).split('-').reverse().join('/') + ' a las ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function vistaPreviaPdf() {
+  aviso('');
+  const err = validarEnvio(); if (err) { aviso(err, 'err'); return; }
+  if (!window.jspdf) { aviso('No se ha podido cargar jsPDF.', 'err'); return; }
+  const c = ctxEnvio();
+  construirPdf(c).save('Kilometraje_' + c.mes + '_' + nombreArchivo(c.nombre) + '.pdf');
+}
+function enviar() {
+  aviso('');
+  const err = validarEnvio(); if (err) { aviso(err, 'err'); return; }
+  if (!window.jspdf) { aviso('No se ha podido cargar jsPDF.', 'err'); return; }
+  const c = ctxEnvio();
+  const total = r2(c.D.reduce((s, x) => s + x.importe, 0));
+  if (!confirm(`Se enviará la liquidación de ${mesTxt(c.mes)} (${plural(c.D.length, 'desplazamiento', 'desplazamientos')}, ${eur(total)}${c.firma ? ', firmada' : ', sin firmar'}) a ${DESTINATARIO || 'el destinatario configurado'}. Los viajes enviados ya no se podrán cambiar. ¿Continuar?`)) return;
+  const btn = el('btn-enviar');
+  btn.disabled = true; btn.textContent = 'Enviando…';
+  let b64;
+  try { b64 = construirPdf(c).output('datauristring').split(',')[1]; }
+  catch (e) { aviso('No se pudo generar el PDF: ' + e.message, 'err'); btn.disabled = false; btn.textContent = 'Enviar por correo →'; return; }
+  post({ accion: 'enviar', ids: seleccionEnvio().map(v => v.id), mes: c.mes, trabajador: c.nombre, nif: c.nif,
+    total_cliente: total, pdf_base64: b64, firmado: !!c.firma })
+    .then(d => {
+      if (d.ok) {
+        guardarTrabajador();
+        PERFIL = { trabajador: c.nombre, nif: c.nif };
+        ENV_SEL = new Set();
+        aplicarListas(d);
+        cerrarEnvio();
+        if (d.correo === 'ok') aviso(`Enviado a ${d.enviado_a}: ${plural(d.n, 'desplazamiento', 'desplazamientos')}, ${eur(d.total)}.`, 'ok');
+        else aviso(`La liquidación quedó registrada, pero el correo no salió (${d.error_correo || 'error desconocido'}). Reinténtalo desde «Mis liquidaciones» con «Reintentar correo».`, 'err');
+      } else if (d.motivo === 'tarifa_cambiada') {
+        TARIFA = d.tarifa; refrescarViajes();
+        aviso('La tarifa ha cambiado a ' + fmtNum(TARIFA) + ' €/km. Revisa los importes y vuelve a enviar.', 'err');
+      } else if (d.motivo === 'cambiado') {
+        aplicarListas(d);
+        aviso(d.error, 'err');
+      } else {
+        throw new Error(d.error || d.motivo || 'respuesta sin ok:true');
+      }
+    })
+    .catch(e => aviso('No se pudo enviar: ' + e.message, 'err'))
+    .finally(() => { btn.disabled = false; btn.textContent = 'Enviar por correo →'; });
 }
 
 // ─── PDF (una página por fecha) ─────────────────────────────────────
+// ctx: { nombre, nif, mes, tarifa, D:[{fecha, origen, destino, motivo, km, importe}], firma?: dataURL, firmaTxt? }
 function construirPdf(ctx) {
-  ctx = ctx || { nombre: el('f-nombre').value.trim(), nif: nifLimpio(), mes: MES, tarifa: TARIFA, D: desplazamientos() };
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight();
-  const nombre = ctx.nombre, nif = ctx.nif, D = ctx.D;
+  const D = ctx.D;
+  let firmaProps = null;
+  if (ctx.firma) { try { firmaProps = doc.getImageProperties(ctx.firma); } catch (e) { firmaProps = null; } }
 
   D.forEach((x, i) => {
     if (i > 0) doc.addPage();
-    // Cabecera (mismo bloque negro que los PDF del dashboard)
     doc.setFillColor(26, 26, 26); doc.rect(0, 0, w, 24, 'F');
     doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
     doc.text('LIQUIDACIÓN DE KILOMETRAJE', 14, 12);
@@ -724,7 +1127,7 @@ function construirPdf(ctx) {
     doc.text(EMPRESA + '  ·  ' + mesTxt(ctx.mes) + '  ·  Generado el ' + new Date().toLocaleDateString('es-ES'), 14, 19);
 
     const body = [
-      ['Trabajador', nombre + '  ·  NIF ' + nif],
+      ['Trabajador', ctx.nombre + '  ·  NIF ' + ctx.nif],
       ['Fecha', fechaEs(x.fecha)],
       ['Origen', x.origen],
       ['Destino', x.destino],
@@ -750,84 +1153,29 @@ function construirPdf(ctx) {
     doc.text('Conforme de la empresa:', 14 + bw + 12, y);
     doc.setDrawColor(176, 170, 159); doc.setLineWidth(0.3);
     doc.rect(14, y + 3, bw, 34); doc.rect(14 + bw + 12, y + 3, bw, 34);
+    if (firmaProps) {
+      const maxW = bw - 8, maxH = 34 - 6;
+      const k = Math.min(maxW / firmaProps.width, maxH / firmaProps.height);
+      const iw = firmaProps.width * k, ih = firmaProps.height * k;
+      doc.addImage(ctx.firma, 'PNG', 14 + (bw - iw) / 2, y + 3 + (34 - ih) / 2, iw, ih, 'firma-trabajador', 'FAST');
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(107, 114, 128);
+      doc.text(doc.splitTextToSize(ctx.firmaTxt || 'Firmado electrónicamente', bw), 14, y + 3 + 34 + 4);
+    }
 
-    // Pie
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(176, 170, 159);
     doc.text('Desplazamiento ' + (i + 1) + ' de ' + D.length, w - 14, h - 10, { align: 'right' });
   });
   return doc;
 }
-function nombrePdf() { return 'Kilometraje_' + MES + '_' + nombreArchivo(el('f-nombre').value.trim()) + '.pdf'; }
-
-function descargarPdf() {
-  aviso('');
-  const err = validar(); if (err) { aviso(err, 'err'); return; }
-  if (!window.jspdf) { aviso('No se ha podido cargar jsPDF.', 'err'); return; }
-  construirPdf().save(nombrePdf());
+// PDF de una liquidación ya enviada (mismo formato; firmado si se envió firmado y hay firma disponible)
+function ctxLiquidacion(l, firma) {
+  return { nombre: l.trabajador, nif: l.nif, mes: l.mes, tarifa: l.tarifa || TARIFA,
+    D: l.filas.map(f => ({ fecha: f.fecha, origen: f.origen, destino: f.destino, motivo: f.motivo, km_ida: f.km_ida, km: f.km, importe: f.importe })),
+    firma: l.firmado && firma ? firma : '',
+    firmaTxt: 'Firmado electrónicamente por ' + l.trabajador + ' (usuario ' + (l.usuario || USUARIO) + ') el ' + String(l.enviado).replace(' ', ' a las ') };
 }
 
-// ─── ENVÍO ──────────────────────────────────────────────────────────
-function enviar(confirmarDuplicado) {
-  aviso('');
-  const err = validar(); if (err) { aviso(err, 'err'); return; }
-  if (!window.jspdf) { aviso('No se ha podido cargar jsPDF.', 'err'); return; }
-  const D = desplazamientos();
-  const total = r2(D.reduce((s, x) => s + x.importe, 0));
-  if (!confirmarDuplicado && !confirm(`Se enviará el kilometraje de ${mesTxt(MES)} (${D.length} desplazamientos, ${eur(total)}) a ${DESTINATARIO || 'el destinatario configurado'}. ¿Continuar?`)) return;
-
-  const btn = el('btn-enviar');
-  btn.disabled = true; btn.textContent = 'Enviando…';
-  let b64;
-  try { b64 = construirPdf().output('datauristring').split(',')[1]; }
-  catch (e) { aviso('No se pudo generar el PDF: ' + e.message, 'err'); btn.disabled = false; btn.textContent = 'Enviar por correo →'; return; }
-
-  post({
-    accion: 'enviar',
-    trabajador: el('f-nombre').value.trim(), nif: nifLimpio(), mes: MES,
-    desplazamientos: D.map(x => ({ fecha: x.fecha, origen: x.origen, destino: x.destino, motivo: x.motivo, km_ida: x.km_ida })),
-    total_cliente: total, pdf_base64: b64, confirmar_duplicado: !!confirmarDuplicado
-  })
-    .then(d => {
-      if (d.ok) {
-        recordarLugares();
-        HIST = null;
-        aviso(`Enviado a ${d.enviado_a}: ${d.n} desplazamientos, ${eur(d.total)}.` + (d.aviso ? ' ' + d.aviso : ''), d.aviso ? 'err' : 'ok');
-      } else if (d.motivo === 'duplicado') {
-        if (confirm(`Ya se envió el kilometraje de ${mesTxt(MES)} para el NIF ${nifLimpio()} (el ${d.enviado}). ¿Enviarlo otra vez?`)) enviar(true);
-      } else if (d.motivo === 'tarifa_cambiada') {
-        TARIFA = d.tarifa; refrescarTodo();
-        aviso('La tarifa ha cambiado a ' + fmtNum(TARIFA) + ' €/km. Revisa los importes y vuelve a enviar.', 'err');
-      } else {
-        throw new Error(d.error || d.motivo || 'respuesta sin ok:true');
-      }
-    })
-    .catch(e => aviso('No se pudo enviar: ' + e.message, 'err'))
-    .finally(() => { btn.disabled = false; btn.textContent = 'Enviar por correo →'; });
-}
-
-
-// ─── MIS LIQUIDACIONES (historial del usuario) ──────────────────────
-let HIST = null;   // liquidaciones enviadas por el usuario que ha entrado (las trae el Worker)
-function mostrarVista(v) {
-  el('vista-nueva').style.display = v === 'nueva' ? 'block' : 'none';
-  el('vista-historial').style.display = v === 'hist' ? 'block' : 'none';
-  el('tab-nueva').classList.toggle('activo', v === 'nueva');
-  el('tab-hist').classList.toggle('activo', v === 'hist');
-  aviso('');
-  if (v === 'hist') cargarHistorial();
-  if (window.sendHeight) setTimeout(window.sendHeight, 50);
-}
-function cargarHistorial() {
-  el('h-estado').textContent = 'Cargando…';
-  post({ accion: 'historial' })
-    .then(d => {
-      if (!d.ok) throw new Error(d.error || d.motivo || 'respuesta sin ok:true');
-      HIST = d.liquidaciones || [];
-      el('h-estado').textContent = '';
-      pintarHistorial();
-    })
-    .catch(e => { el('h-estado').textContent = ''; aviso('No se pudo cargar el historial: ' + e.message, 'err'); });
-}
+// ─── MIS LIQUIDACIONES ──────────────────────────────────────────────
 function agruparFilas(filas) {
   const mapa = {}, orden = [];
   filas.forEach(f => {
@@ -838,71 +1186,229 @@ function agruparFilas(filas) {
   });
   return orden.map(k => mapa[k]);
 }
+function tarjetaLiquidacion(l, i, opciones) {
+  const anioMes = (l.mes || '').slice(0, 4);
+  const filas = agruparFilas(l.filas).map(g => {
+    const fechas = g.fechas.map(f => fechaCorta(f) + (f.slice(0, 4) !== anioMes ? '/' + f.slice(0, 4) : '')).join(', ');
+    return `<tr><td>${escapeHtml(fechas)}</td><td>${escapeHtml(g.origen)} – ${escapeHtml(g.destino)}</td><td>${escapeHtml(g.motivo)}</td>` +
+      `<td class="num">${fmtNum(g.km)} km × ${g.fechas.length}</td><td class="num">${eur(g.importe)}</td></tr>`;
+  }).join('');
+  const sinCorreo = l.correo !== 'ok';
+  return `
+  <div class="vivienda-card${sinCorreo ? '' : ' collapsed'}">
+    <div class="vivienda-head" onclick="this.parentNode.classList.toggle('collapsed'); if (window.sendHeight) setTimeout(window.sendHeight, 50)">
+      <div class="vh-left"><span class="vivienda-code">${escapeHtml(l.mes ? mesTxt(l.mes) : '—')}</span><span class="vivienda-cliente">${opciones.admin ? escapeHtml(l.trabajador) + ' · ' : ''}Enviado el ${escapeHtml(l.enviado)}</span></div>
+      <div class="vivienda-meta">
+        <span class="pills">${sinCorreo ? '<span class="pill err">Correo no enviado</span>' : ''}${l.firmado ? '<span class="pill env">Firmado</span>' : ''}<span class="pill">${l.n} desplaz.</span><span class="pill">${fmtNum(l.km)} km</span><span class="pill">${eur(l.total)}</span></span>
+        <span class="caret">▾</span>
+      </div>
+    </div>
+    <div class="vivienda-body">
+      <table class="hist-table"><thead><tr><th>Fechas</th><th>Trayecto</th><th>Motivo</th><th class="num">Km</th><th class="num">Importe</th></tr></thead><tbody>${filas}</tbody></table>
+      <div class="hist-acciones">
+        <button class="btn" onclick="${opciones.admin ? 'pdfAdmin' : 'pdfHistorial'}(${i})">⤓ Descargar PDF</button>
+        ${sinCorreo && !opciones.admin ? `<button class="btn btn-primary" onclick="reenviarCorreo(${i}, this)">Reintentar correo</button>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
 function pintarHistorial() {
-  if (!HIST) return;
   const sel = el('h-anio');
-  const anios = [...new Set(HIST.map(l => (l.mes || '').slice(0, 4)).filter(Boolean))].sort().reverse();
-  const previo = sel.dataset.init ? sel.value : (anios[0] || '');   // la primera vez, el año más reciente
+  const anios = [...new Set(LIQ.map(l => (l.mes || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+  const previo = sel.dataset.init ? sel.value : (anios[0] || '');
   sel.innerHTML = '<option value="">Todos</option>' + anios.map(a => `<option value="${a}">${a}</option>`).join('');
   sel.value = (previo === '' || anios.includes(previo)) ? previo : (anios[0] || '');
   sel.dataset.init = '1';
   const anio = sel.value;
-  const lista = HIST.map((l, i) => ({ l, i })).filter(x => !anio || (x.l.mes || '').startsWith(anio));
-
-  const desp = lista.reduce((s, x) => s + x.l.n, 0);
+  const lista = LIQ.map((l, i) => ({ l, i })).filter(x => !anio || (x.l.mes || '').startsWith(anio));
   el('hk-liq').textContent = lista.length;
-  el('hk-desp').textContent = desp;
+  el('hk-desp').textContent = lista.reduce((s, x) => s + x.l.n, 0);
   el('hk-km').textContent = fmtNum(r2(lista.reduce((s, x) => s + x.l.km, 0)));
   el('hk-total').textContent = eur(r2(lista.reduce((s, x) => s + x.l.total, 0)));
   el('hk-sub').textContent = anio ? 'en ' + anio : 'en total';
-  el('h-empty').style.display = lista.length ? 'none' : 'block';
-
-  el('h-lista').innerHTML = lista.map(({ l, i }) => {
-    const anioMes = (l.mes || '').slice(0, 4);
-    const filas = agruparFilas(l.filas).map(g => {
-      const fechas = g.fechas.map(f => f.slice(8) + '/' + f.slice(5, 7) + (f.slice(0, 4) !== anioMes ? '/' + f.slice(0, 4) : '')).join(', ');
-      return `<tr><td>${escapeHtml(fechas)}</td><td>${escapeHtml(g.origen)} – ${escapeHtml(g.destino)}</td><td>${escapeHtml(g.motivo)}</td>` +
-        `<td class="num">${fmtNum(g.km)} km × ${g.fechas.length}</td><td class="num">${eur(g.importe)}</td></tr>`;
-    }).join('');
-    return `
-    <div class="vivienda-card collapsed">
-      <div class="vivienda-head" onclick="this.parentNode.classList.toggle('collapsed'); if (window.sendHeight) setTimeout(window.sendHeight, 50)">
-        <div class="vh-left"><span class="vivienda-code">${escapeHtml(l.mes ? mesTxt(l.mes) : '—')}</span><span class="vivienda-cliente">Enviado el ${escapeHtml(l.enviado)}</span></div>
-        <div class="vivienda-meta">
-          <span class="pills"><span class="pill">${l.n} desplaz.</span><span class="pill">${fmtNum(l.km)} km</span><span class="pill">${eur(l.total)}</span></span>
-          <span class="caret">▾</span>
-        </div>
-      </div>
-      <div class="vivienda-body">
-        <table class="hist-table"><thead><tr><th>Fechas</th><th>Trayecto</th><th>Motivo</th><th class="num">Km</th><th class="num">Importe</th></tr></thead><tbody>${filas}</tbody></table>
-        <div class="hist-acciones">
-          <button class="btn" onclick="pdfHistorial(${i})">⤓ Descargar PDF</button>
-          <button class="btn" onclick="reutilizar(${i})">Usar estos viajes como plantilla</button>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
+  el('h-empty').classList.toggle('oculto', !!lista.length);
+  el('h-lista').innerHTML = lista.map(({ l, i }) => tarjetaLiquidacion(l, i, {})).join('');
   if (window.sendHeight) setTimeout(window.sendHeight, 50);
 }
 function pdfHistorial(i) {
-  const l = HIST && HIST[i]; if (!l) return;
+  const l = LIQ[i]; if (!l) return;
   if (!window.jspdf) { aviso('No se ha podido cargar jsPDF.', 'err'); return; }
-  const D = l.filas.map((f, k) => ({ fecha: f.fecha, origen: f.origen, destino: f.destino, motivo: f.motivo, km_ida: f.km_ida, km: f.km, importe: f.importe }));
-  construirPdf({ nombre: l.trabajador, nif: l.nif, mes: l.mes, tarifa: l.tarifa || TARIFA, D })
-    .save('Kilometraje_' + l.mes + '_' + nombreArchivo(l.trabajador) + '.pdf');
+  if (l.firmado && !FIRMA) aviso('Esta liquidación se envió firmada, pero ya no tienes firma guardada: el PDF sale sin firma.', '');
+  construirPdf(ctxLiquidacion(l, FIRMA)).save('Kilometraje_' + l.mes + '_' + nombreArchivo(l.trabajador) + '.pdf');
 }
-// Copia los trayectos (origen, destino, motivo, km) de una liquidación al formulario, sin fechas.
-function reutilizar(i) {
-  const l = HIST && HIST[i]; if (!l) return;
-  const hayDatos = VIAJES.some(v => v.origen || v.destino || v.kmIda || v.fechas.length);
-  if (hayDatos && !confirm('El formulario actual tiene viajes. ¿Sustituirlos por los de ' + mesTxt(l.mes) + '?')) return;
-  const grupos = agruparFilas(l.filas);
-  VIAJES = grupos.map(g => ({ id: ++SEQ, origen: g.origen, destino: g.destino, motivo: g.motivo, kmIda: String(g.km_ida), fechas: [], calc: '',
-    collapsed: false, vista: MES, oRes: null, dRes: null, oMsg: null, dMsg: null, oSeq: 0, dSeq: 0 }));
-  mostrarVista('nueva');
-  renderViajes();
-  refrescarTodo();
-  aviso(`Cargados ${grupos.length} viaje(s) de ${mesTxt(l.mes)} sin fechas. Marca en cada uno los días de ${mesTxt(MES)}.`, 'ok');
+function reenviarCorreo(i, btn) {
+  const l = LIQ[i]; if (!l) return;
+  if (!window.jspdf) { aviso('No se ha podido cargar jsPDF.', 'err'); return; }
+  if (!confirm(`¿Reintentar el correo de la liquidación de ${mesTxt(l.mes)} (${eur(l.total)}) a ${l.enviado_a || DESTINATARIO}?`)) return;
+  btn.disabled = true; btn.textContent = 'Enviando…';
+  let b64;
+  try { b64 = construirPdf(ctxLiquidacion(l, FIRMA)).output('datauristring').split(',')[1]; }
+  catch (e) { aviso('No se pudo generar el PDF: ' + e.message, 'err'); btn.disabled = false; btn.textContent = 'Reintentar correo'; return; }
+  post({ accion: 'reenviar', id_envio: l.id, pdf_base64: b64 })
+    .then(d => {
+      if (!d.ok) throw new Error(d.error || 'respuesta sin ok:true');
+      aplicarListas(d); pintarHistorial();
+      aviso(`Correo enviado a ${d.enviado_a}.`, 'ok');
+    })
+    .catch(e => { aviso('No se pudo enviar el correo: ' + e.message, 'err'); btn.disabled = false; btn.textContent = 'Reintentar correo'; });
+}
+
+// ─── MI FIRMA ───────────────────────────────────────────────────────
+let LIENZO_SUCIO = false;
+function iniciarLienzo() {
+  const cv = el('firma-lienzo'), cx = cv.getContext('2d');
+  let dibujando = false, ultimo = null;
+  const punto = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); dibujando = true; ultimo = punto(e);
+    cx.beginPath(); cx.arc(ultimo.x, ultimo.y, 1.2, 0, Math.PI * 2); cx.fillStyle = '#111'; cx.fill(); LIENZO_SUCIO = true; });
+  cv.addEventListener('pointermove', e => {
+    if (!dibujando) return;
+    const p = punto(e);
+    cx.beginPath(); cx.moveTo(ultimo.x, ultimo.y); cx.lineTo(p.x, p.y); cx.stroke();
+    ultimo = p;
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => cv.addEventListener(t, () => { dibujando = false; }));
+  window.addEventListener('resize', () => { if (!LIENZO_SUCIO) ajustarLienzo(); });
+}
+function ajustarLienzo() {
+  const cv = el('firma-lienzo'), cx = cv.getContext('2d');
+  const r = cv.getBoundingClientRect(); if (!r.width) return;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.lineWidth = 2.4; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#111';
+  LIENZO_SUCIO = false;
+}
+function limpiarLienzo() { ajustarLienzo(); el('firma-hint').textContent = 'Firma con el ratón o con el dedo dentro del recuadro.'; el('firma-hint').className = 'hint'; }
+function pintarFirmaGuardada() {
+  el('firma-guardada').innerHTML = FIRMA ? `<img src="${FIRMA}" alt="Tu firma guardada">` : '<span class="firma-vacia">Aún no has guardado tu firma.</span>';
+  el('btn-firma-borrar').classList.toggle('oculto', !FIRMA);
+}
+// Recorta el trazo, lo reduce y lo pasa a PNG con fondo transparente
+function firmaDelLienzo() {
+  const cv = el('firma-lienzo');
+  const cx = cv.getContext('2d');
+  const { width: W, height: H } = cv;
+  const px = cx.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (px[(y * W + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return '';
+  const m = 6; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m); y1 = Math.min(H - 1, y1 + m);
+  let escala = Math.min(1, 600 / (x1 - x0 + 1), 220 / (y1 - y0 + 1));
+  for (let intento = 0; intento < 6; intento++) {
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round((x1 - x0 + 1) * escala)); out.height = Math.max(1, Math.round((y1 - y0 + 1) * escala));
+    out.getContext('2d').drawImage(cv, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, out.width, out.height);
+    const url = out.toDataURL('image/png');
+    if (url.length <= MAX_FIRMA) return url;
+    escala *= 0.75;
+  }
+  return null;
+}
+// Foto o imagen de la firma: se quita el fondo (todo lo claro pasa a transparente) y se pinta en el recuadro
+function subirImagenFirma(input) {
+  const f = input.files && input.files[0]; input.value = '';
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 1400 / img.width, 700 / img.height);
+    const t = document.createElement('canvas'); t.width = Math.round(img.width * k); t.height = Math.round(img.height * k);
+    const tx = t.getContext('2d'); tx.drawImage(img, 0, 0, t.width, t.height);
+    const id = tx.getImageData(0, 0, t.width, t.height), p = id.data;
+    let suma = 0, n = 0;
+    for (let i = 0; i < p.length; i += 4) { if (p[i + 3] > 20) { suma += 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; n++; } }
+    const umbral = Math.min(150, (n ? suma / n : 255) * 0.75);
+    for (let i = 0; i < p.length; i += 4) {
+      const lum = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+      const tinta = p[i + 3] > 20 && lum < umbral;
+      p[i] = 17; p[i + 1] = 17; p[i + 2] = 17;
+      p[i + 3] = tinta ? Math.round(255 * Math.min(1, (umbral - lum) / Math.max(30, umbral * 0.5) + 0.35)) : 0;
+    }
+    tx.putImageData(id, 0, 0);
+    ajustarLienzo();
+    const cv = el('firma-lienzo'), r = cv.getBoundingClientRect();
+    const e = Math.min((r.width - 16) / t.width, (r.height - 16) / t.height);
+    cv.getContext('2d').drawImage(t, (r.width - t.width * e) / 2, (r.height - t.height * e) / 2, t.width * e, t.height * e);
+    LIENZO_SUCIO = true;
+    el('firma-hint').textContent = 'Así quedaría tu firma. Si se ve bien, pulsa «Guardar firma»; si no, prueba con otra foto o dibújala.';
+    el('firma-hint').className = 'hint warn';
+  };
+  img.onerror = () => aviso('No se pudo leer la imagen.', 'err');
+  img.src = URL.createObjectURL(f);
+}
+function guardarFirma() {
+  aviso('');
+  const png = firmaDelLienzo();
+  if (png === '') { aviso('Dibuja tu firma o sube una imagen antes de guardar.', 'err'); return; }
+  if (png === null) { aviso('La firma tiene demasiado detalle para guardarla. Prueba a dibujarla de nuevo.', 'err'); return; }
+  const btn = el('btn-firma-guardar'); btn.disabled = true; btn.textContent = 'Guardando…';
+  post({ accion: 'firma', png })
+    .then(d => {
+      if (!d.ok) throw new Error(d.error || 'respuesta sin ok:true');
+      FIRMA = d.firma || ''; pintarFirmaGuardada(); limpiarLienzo();
+      aviso('Firma guardada. Al enviar, marca «Firmar el PDF con mi firma guardada».', 'ok');
+    })
+    .catch(e => aviso('No se pudo guardar la firma: ' + e.message, 'err'))
+    .finally(() => { btn.disabled = false; btn.textContent = 'Guardar firma'; });
+}
+function borrarFirma() {
+  if (!confirm('¿Eliminar tu firma guardada? Los PDF que envíes a partir de ahora irán sin firmar.')) return;
+  post({ accion: 'firma', png: '' })
+    .then(d => { if (!d.ok) throw new Error(d.error || 'respuesta sin ok:true'); FIRMA = ''; pintarFirmaGuardada(); aviso('Firma eliminada.', 'ok'); })
+    .catch(e => aviso('No se pudo eliminar la firma: ' + e.message, 'err'));
+}
+
+// ─── ADMINISTRACIÓN ─────────────────────────────────────────────────
+function cargarAdmin() {
+  el('a-estado').textContent = 'Cargando…';
+  post({ accion: 'admin' })
+    .then(d => {
+      if (!d.ok) throw new Error(d.error || 'respuesta sin ok:true');
+      ADMIN = d; el('a-estado').textContent = '';
+      const su = el('a-usuario'), previo = su.value;
+      su.innerHTML = '<option value="">Todos</option>' + d.usuarios.map(u => `<option value="${escapeHtml(u.usuario)}">${escapeHtml(u.nombre)}</option>`).join('');
+      su.value = d.usuarios.some(u => u.usuario === previo) ? previo : '';
+      const sa = el('a-anio'), previoA = sa.dataset.init ? sa.value : (d.hoy || HOY).slice(0, 4);
+      const anios = [...new Set(d.viajes.map(v => v.fecha.slice(0, 4)).concat(d.liquidaciones.map(l => (l.mes || '').slice(0, 4))).filter(Boolean))].sort().reverse();
+      sa.innerHTML = '<option value="">Todos</option>' + anios.map(a => `<option value="${a}">${a}</option>`).join('');
+      sa.value = previoA === '' || anios.includes(previoA) ? previoA : (anios[0] || '');
+      sa.dataset.init = '1';
+      pintarAdmin();
+    })
+    .catch(e => { el('a-estado').textContent = ''; aviso('No se pudo cargar la administración: ' + e.message, 'err'); });
+}
+function pintarAdmin() {
+  if (!ADMIN) return;
+  const u = el('a-usuario').value, anio = el('a-anio').value, t = ADMIN.tarifa;
+  const deU = x => !u || x.usuario.toLowerCase() === u.toLowerCase();
+  const pend = ADMIN.viajes.filter(v => v.estado === 'pendiente' && deU(v));
+  const liq = ADMIN.liquidaciones.map((l, i) => ({ l, i })).filter(x => deU(x.l) && (!anio || (x.l.mes || '').startsWith(anio)));
+  el('ak-pend').textContent = eur(r2(pend.reduce((s, v) => s + r2(v.km * t), 0)));
+  el('ak-pend-sub').textContent = plural(pend.length, 'viaje', 'viajes') + ' (todas las fechas)';
+  el('ak-env').textContent = eur(r2(liq.reduce((s, x) => s + x.l.total, 0)));
+  el('ak-env-sub').textContent = anio ? 'liquidado en ' + anio : 'en total';
+  el('ak-liq').textContent = liq.length;
+  el('ak-liq-sub').textContent = plural(liq.filter(x => x.l.correo !== 'ok').length, 'sin correo', 'sin correo');
+  el('ak-km').textContent = fmtNum(r2(liq.reduce((s, x) => s + x.l.km, 0)));
+  const filas = ADMIN.usuarios.filter(deU).map(us => {
+    const p = ADMIN.viajes.filter(v => v.estado === 'pendiente' && v.usuario.toLowerCase() === us.usuario.toLowerCase());
+    const ls = ADMIN.liquidaciones.filter(l => l.usuario.toLowerCase() === us.usuario.toLowerCase());
+    const lsA = ls.filter(l => !anio || (l.mes || '').startsWith(anio));
+    const antiguo = p.map(v => v.fecha).sort()[0];
+    return `<tr><td>${escapeHtml(us.nombre)}</td><td class="num">${p.length}</td><td class="num">${eur(r2(p.reduce((s, v) => s + r2(v.km * t), 0)))}</td>` +
+      `<td>${antiguo ? fechaEs(antiguo) : '—'}</td><td class="num">${eur(r2(lsA.reduce((s, l) => s + l.total, 0)))}</td><td>${ls[0] ? escapeHtml(ls[0].enviado) : '—'}</td></tr>`;
+  }).join('');
+  el('a-tabla').innerHTML = `<thead><tr><th>Trabajador</th><th class="num">Pendientes</th><th class="num">Importe pendiente</th><th>Pendiente más antiguo</th><th class="num">Enviado${anio ? ' ' + anio : ''}</th><th>Último envío</th></tr></thead><tbody>${filas || '<tr><td colspan="6" class="hint">Sin datos.</td></tr>'}</tbody>`;
+  el('a-lista').innerHTML = liq.length ? liq.map(({ l, i }) => tarjetaLiquidacion(l, i, { admin: true })).join('') : '<div class="cargando">No hay liquidaciones en este periodo.</div>';
+  if (window.sendHeight) setTimeout(window.sendHeight, 50);
+}
+function pdfAdmin(i) {
+  const l = ADMIN && ADMIN.liquidaciones[i]; if (!l) return;
+  if (!window.jspdf) { aviso('No se ha podido cargar jsPDF.', 'err'); return; }
+  const firma = (ADMIN.firmas || {})[String(l.usuario).toLowerCase()] || '';
+  construirPdf(ctxLiquidacion(l, firma)).save('Kilometraje_' + l.mes + '_' + nombreArchivo(l.trabajador) + '.pdf');
 }
 
 // ── IFRAME HEIGHT COMMUNICATION ───────────────────────
