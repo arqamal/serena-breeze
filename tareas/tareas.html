@@ -92,6 +92,9 @@
   .columna h2 .num { font-size: 22px; }
   .lista { display: flex; flex-direction: column; gap: 10px; }
   .vacio { padding: 16px; border: 1px dashed var(--border); font-size: 13px; color: var(--slate); line-height: 1.5; }
+  /* Tareas: «Pendientes | Hechas» arriba de la columna, como en Dirección facultativa */
+  .p-seg { margin-bottom: 2px; }
+  .p-seg button { min-height: 38px; padding: 6px 8px; font-size: 12px; letter-spacing: 1.2px; }
   details.cerradas { margin-top: 6px; }
   details.cerradas > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); }
   details.cerradas > .lista { margin-top: 4px; }
@@ -297,14 +300,14 @@
     </div>
   </div>
   <div class="seg vista-movil" role="group" aria-label="Columna" id="f-col">
-    <button type="button" data-col="Tarea" aria-pressed="true">Pendientes<span class="n" id="n-col-Tarea"></span></button>
+    <button type="button" data-col="Tarea" aria-pressed="true">Tareas<span class="n" id="n-col-Tarea"></span></button>
     <button type="button" data-col="Nota" aria-pressed="false">A tener en cuenta<span class="n" id="n-col-Nota"></span></button>
   </div>
 
   <div class="cargando" id="cargando">Cargando…</div>
   <div class="columnas oculto" id="cols">
     <section class="columna" id="col-Tarea" aria-labelledby="h-Tarea">
-      <h2 id="h-Tarea">Pendientes <span class="num" id="num-Tarea"></span></h2>
+      <h2 id="h-Tarea">Tareas <span class="num" id="num-Tarea"></span></h2>
       <div id="lista-Tarea"></div>
     </section>
     <section class="columna" id="col-Nota" aria-labelledby="h-Nota">
@@ -401,6 +404,7 @@ let CAL_MES = '';                               // mes a la vista en el calendar
 let CAL_DIA = '';                               // día elegido en el calendario del móvil
 let ARRASTRE = null;                            // tarea que se está arrastrando a otro día
 let CARGADO = false;
+let VER_TAREAS = 'pendientes';                  // columna de tareas: 'pendientes' o 'hechas'
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -691,12 +695,24 @@ function pintarColumna(tipo) {
   const todas = D.tareas.filter(t => t.tipo === tipo && enFiltro(t) && (!q || norm(t.texto).indexOf(q) !== -1));
   const vivas = todas.filter(abiertaT).sort(tipo === 'Tarea' ? ordenPendientes : masNuevo);
   const cerradas = todas.filter(t => !abiertaT(t)).sort(ordenCerradas);
-  $('num-' + tipo).textContent = vivas.length;
   $('n-col-' + tipo).textContent = vivas.length ? ' ' + vivas.length : '';
   const dondeObra = FILTRO === TODAS ? '' : ' en ' + FILTRO;
-  const vacio = q ? 'Nada coincide con «' + esc(BUSCAR.trim()) + '»' + esc(dondeObra) + '.'
-    : tipo === 'Tarea' ? 'Nada pendiente' + esc(dondeObra) + '.' : 'Nada apuntado' + esc(dondeObra) + '.';
-  const nombreCerradas = tipo === 'Tarea' ? 'Hechas' : 'Archivadas';
+  const coincide = q ? 'Nada coincide con «' + esc(BUSCAR.trim()) + '»' + esc(dondeObra) + '.' : '';
+  if (tipo === 'Tarea') {
+    // Como en Dirección facultativa: «Pendientes | Hechas» arriba y la lista de lo elegido
+    const hechas = VER_TAREAS === 'hechas';
+    const lista = hechas ? cerradas : vivas;
+    $('num-Tarea').textContent = lista.length;
+    const seg = `<div class="seg p-seg" role="group" aria-label="Tareas">` +
+      [['pendientes', 'Pendientes', vivas], ['hechas', 'Hechas', cerradas]].map(([k, txt, l]) =>
+        `<button type="button" data-ver-tareas="${k}" aria-pressed="${VER_TAREAS === k}">${txt}&nbsp;<span class="n">${l.length}</span></button>`).join('') + '</div>';
+    const vacioT = coincide || (hechas ? 'Ninguna hecha todavía' : 'Nada pendiente') + esc(dondeObra) + '.';
+    $('lista-Tarea').innerHTML = seg + `<div class="lista">${lista.length ? lista.map(tarjeta).join('') : `<div class="vacio">${vacioT}</div>`}</div>`;
+    return;
+  }
+  $('num-' + tipo).textContent = vivas.length;
+  const vacio = coincide || 'Nada apuntado' + esc(dondeObra) + '.';
+  const nombreCerradas = 'Archivadas';
   $('lista-' + tipo).innerHTML =
     `<div class="lista">${vivas.length ? vivas.map(tarjeta).join('') : `<div class="vacio">${vacio}</div>`}</div>` +
     (cerradas.length ? `<details class="cerradas" data-cerradas="${tipo}"${CERRADAS_ABIERTAS.has(tipo) ? ' open' : ''}><summary>${nombreCerradas} · ${cerradas.length}</summary><div class="lista">${CERRADAS_ABIERTAS.has(tipo) ? cerradas.map(tarjeta).join('') : ''}</div></details>` : '');
@@ -1009,6 +1025,8 @@ $('app').addEventListener('click', async (e) => {
     pintar();
     return;
   }
+  const ver = e.target.closest('[data-ver-tareas]');
+  if (ver) { VER_TAREAS = ver.dataset.verTareas; ABIERTA = null; pintar(); return; }
   const col = e.target.closest('[data-col]');
   if (col) { COL = col.dataset.col; pintar(); return; }
   const tipo = e.target.closest('#n-tipo [data-tipo]');
