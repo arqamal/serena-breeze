@@ -2873,7 +2873,7 @@ const TEXTO_HISTORIAL = {
   'reunion:enviar': 'Acta enviada', 'reunion:acta': 'Acta guardada', 'reunion:editar': 'Reunión cambiada', 'reunion:anular': 'Reunión anulada',
   'df:importar': 'Acta de la DF', 'df:editar': 'Cambio', 'df:ejecutado': 'Marcado ejecutado', 'df:reabrir': 'Vuelve a pendiente',
   'df:comentar': 'Comentario', 'df:borrar_comentario': 'Comentario quitado', 'df:borrar': 'Borrado', 'df:deshacer': 'Deshecho', 'df:rehacer': 'Rehecho',
-  'df_acta:importar': 'Acta importada', 'df_acta:pdf': 'Archivo del acta guardado', 'df_acta:pdf_fallido': 'Archivo del acta NO guardado',
+  'df_acta:importar': 'Acta importada', 'df_acta:pdf': 'Archivo del acta guardado', 'df_acta:anexo': 'Anexo fotográfico guardado', 'df_acta:pdf_fallido': 'Archivo del acta NO guardado',
   'df:descartar': 'Descartado', 'df:recuperar': 'Recuperado', 'df:fotos': 'Fotos'
 };
 let NUM_HISTORIAL = 0;
@@ -3036,6 +3036,7 @@ const DF_SIN_RESP = '__sin';
 let DF_PUNTO = null;      // punto abierto en la ventana
 let DF_IMP = null;        // importación en curso: { acta, previa, pdf, error }
 let DF_PDF_ACTA = null;   // acta a la que se sube el PDF desde «Actas»
+let DF_ARCHIVO_ANEXO = false;   // el archivo que se elige es el anexo fotográfico (Word aparte, desde el acta 05), no el acta
 let DF_OK_URL = '';       // enlace que acompaña al aviso de «BD Decisiones DF actualizada»
 let DF_EST = null;        // ventana «Enviar estado al estudio»: { para:Set(id contacto), obras:Set, error, url (del CSV para descargar) }
 // Importación de actas con Claude (claude/PROMPT-importar-acta-DF.md): proyecto donde está el prompt y frase para pedirlo
@@ -3187,6 +3188,7 @@ const MENSAJES_DF = {
   error_drive: 'Drive no ha respondido bien'
 };
 function textoErrorDF(r) {
+  if (r.motivo === 'falta_estructura' && r.detalle === 'anexo') return 'Falta la columna «anexo» en la pestaña «DF actas» de la Sheet: escríbela al final de la fila 1 y vuelve a intentarlo.';
   if (r.motivo === 'falta_estructura' && r.detalle === 'descartado') return 'Falta preparar la Sheet para descartar: hay que volver a ejecutar crearEstructuraObras() en Apps Script.';
   if (r.motivo === 'falta_estructura' && r.detalle === 'DF fotos') return 'Falta la pestaña «DF fotos» en la Sheet: hay que volver a ejecutar crearEstructuraObras() en Apps Script.';
   if (r.motivo === 'falta_carpeta' && /id_carpeta_fotos_df/.test(r.detalle || '')) return 'Falta la carpeta «Fotos DF» en _config (id_carpeta_fotos_df): hay que ejecutar crearCarpetasDrive() en Apps Script.';
@@ -3267,7 +3269,8 @@ function pintarDF() {
     ? '<div class="aviso">Falta preparar la Sheet para las actas de la dirección facultativa: hay que ejecutar crearEstructuraObras() en Apps Script.</div>'
     : ult ? `<span>Última acta: <strong>${esc(nActa(ult.numero))} · ${esc(fechaDMA(ult.fecha))}</strong>${ult.tipo ? ' · ' + esc(ult.tipo) : ''}</span>` +
         (ult.proxima ? `<span>Próxima visita o reunión: <strong>${esc(fechaDMA(ult.proxima))}</strong></span>` : '') +
-        (ult.pdf ? `<a href="${esc(urlArchivo(ult.pdf))}" target="_blank" rel="noopener">Ver el acta</a>` : '')
+        (ult.pdf ? `<a href="${esc(urlArchivo(ult.pdf))}" target="_blank" rel="noopener">Ver el acta</a>` : '') +
+        (ult.anexo ? `<a href="${esc(urlArchivo(ult.anexo))}" target="_blank" rel="noopener">Ver el anexo fotográfico</a>` : '')
     : '';
   const enlace = DF_OK_URL ? ` <a href="${esc(DF_OK_URL)}" target="_blank" rel="noopener">Abrir el documento</a>` : '';
   DF_OK_URL = '';
@@ -3305,7 +3308,7 @@ function pintarFlujoDF() {
   caja.innerHTML = `<h3 id="df-flujo-t">Cómo funciona</h3><ol>
     <li><strong>Llega el acta.</strong> PM2 envía el acta en Word después de cada visita o reunión.</li>
     <li><strong>Claude la prepara.</strong> Oficina técnica abre una conversación nueva en el proyecto «Automatización de procesos» de Claude, adjunta el Word y ${ot ? 'escribe esta frase' : 'pide que la importe'}. Claude devuelve el archivo acta-NN.json, con las fotos dentro, y explica los avisos.${claude}</li>
-    <li><strong>Se importa.</strong> «Importar acta» → elegir el .json → revisar la vista previa y los avisos → elegir el Word en «Archivo del acta» → «Importar». Las actas van en orden: no se puede importar una anterior a la última. Si algo sale mal, se deshace desde Historial.</li>
+    <li><strong>Se importa.</strong> «Importar acta» → elegir el .json → revisar la vista previa y los avisos → elegir el Word en «Archivo del acta» (y, si PM2 manda el anexo de fotos aparte, su Word en «Anexo fotográfico») → «Importar». Las actas van en orden: no se puede importar una anterior a la última. Si algo sale mal, se deshace desde Historial.</li>
     <li><strong>Qué cambia.</strong> Cada punto se reconoce por obra, apartado y código, y se queda el texto del acta más nueva. Lo que PM2 da por ejecutado pasa a «Listo»; lo que cierra sin haber podido comprobarlo («Cerrado») también, con el aviso naranja «Cerrado por la DF sin comprobar». Las fotos van con su punto; las que no cita ninguno están en «Actas», como «Otras fotos de la visita».</li>
     <li><strong>Seguimiento y tareas.</strong> Oficina técnica y jefe de obra ponen responsable, plazo y urgente, y marcan lo ejecutado con su fecha: desplegando la tarjeta o en su ficha (pulsando el código). Solo oficina técnica descarta lo que no se va a hacer. Jefe de obra, encargado y estudio pueden comentar.</li>
     <li><strong>La DF lo confirma.</strong> En el acta siguiente, lo ejecutado sale «Confirmado por la DF»; si PM2 no lo da por ejecutado, se avisa en rojo. Lo pendiente que viene de un acta anterior también se marca en rojo.</li>
@@ -3782,7 +3785,7 @@ async function conReintentosDF(fn, intentos) {
 // una sola acción (un solo «Deshacer»). Si algo no sube: reintentar (no repite lo ya subido) o importar sin ello.
 function abrirImportarDF() {
   if (!puede('editar_df')) return;
-  DF_IMP = { acta: null, previa: null, pdf: null, error: '', urls: {}, pdfSubido: null, fallo: null, subiendo: null };
+  DF_IMP = { acta: null, previa: null, pdf: null, anexo: null, error: '', urls: {}, pdfSubido: null, anexoSubido: null, fallo: null, subiendo: null };
   pintarImportarDF();
 }
 // Lo que va al Worker: el acta sin las imágenes; cada foto, con su enlace de Drive si ya está subida
@@ -3830,19 +3833,20 @@ const esArchivoActaDF = (f) => /\.(pdf|docx)$/i.test(f.name) || f.type === 'appl
 async function elegidoPdfDF(f) {
   if (!esArchivoActaDF(f)) { alert(MENSAJES_DF.formato_invalido); return; }
   if (f.size > MAX_BYTES_ACTA_DF) { alert(MENSAJES_DF.archivo_grande); return; }
+  const anexo = DF_ARCHIVO_ANEXO;
   if (DF_PDF_ACTA) {
     const id = DF_PDF_ACTA;
     let base64;
     try { base64 = await leerArchivoBase64(f); } catch (e) { alert('No se ha podido leer el archivo.'); return; }
-    const btn = $('dlg-caja').querySelector(`[data-accion="df-pdf"][data-id="${id}"]`) || document.createElement('button');
-    const r = await enviando(btn, 'Subiendo…', () => api('df_subir_pdf', { id, base64 }));
+    const btn = $('dlg-caja').querySelector(`[data-accion="df-pdf"][data-id="${id}"][data-tipo="${anexo ? 'anexo' : 'acta'}"]`) || document.createElement('button');
+    const r = await enviando(btn, 'Subiendo…', () => api('df_subir_pdf', Object.assign({ id, base64 }, anexo ? { anexo: true } : {})));
     if (!r.ok) { alert(textoErrorDF(r)); return; }
     try { await cargarDatos(); } catch (e) { /* sigue */ }
     if (SECCION === 'df') pintarDF();
     abrirActasDF();
     return;
   }
-  if (DF_IMP) { DF_IMP.pdf = f; DF_IMP.fallo = null; pintarImportarDF(); }
+  if (DF_IMP) { DF_IMP[anexo ? 'anexo' : 'pdf'] = f; DF_IMP.fallo = null; pintarImportarDF(); }
 }
 
 function pintarImportarDF() {
@@ -3908,13 +3912,23 @@ function pintarImportarDF() {
         <div class="botones" style="justify-content: flex-start">${I.pdf ? `<span class="meta">${esc(I.pdf.name)}</span>${ocupado ? '' : '<button type="button" class="btn-texto" data-accion="df-imp-quitar-pdf">Quitar</button>'}`
           : `<button type="button" class="btn-peq" data-accion="df-imp-pdf"${ocupado ? ' disabled' : ''}>Elegir el archivo</button>`}</div>
         <p class="meta">Se guarda en la carpeta de actas de Drive y se enlaza desde la herramienta.</p></div>
+      ${a.anexo_admitido ? `<div class="campo"><span class="etq">Anexo fotográfico: PDF o Word (opcional)</span>
+        <div class="botones" style="justify-content: flex-start">${I.anexo ? `<span class="meta">${esc(I.anexo.name)}</span>${ocupado ? '' : '<button type="button" class="btn-texto" data-accion="df-imp-quitar-anexo">Quitar</button>'}`
+          : `<button type="button" class="btn-peq" data-accion="df-imp-anexo"${ocupado ? ' disabled' : ''}>Elegir el anexo</button>`}</div>
+        <p class="meta">Cuando PM2 lo manda en un Word aparte. Se guarda junto al acta; sus fotos ya entran con el .json.</p></div>`
+        : '<p class="meta">Para guardar también el anexo fotográfico cuando viene en un Word aparte, añade la columna «anexo» al final de la fila 1 de la pestaña «DF actas» de la Sheet.</p>'}
       ${I.subiendo ? `<div class="df-progreso" id="df-imp-prog" role="status"><span>${esc(I.subiendo.texto)}</span><progress max="${I.subiendo.total || 1}" value="${I.subiendo.hechas}"></progress></div>` : ''}
       ${I.fallo ? `<div class="aviso tardio" role="alert">${esc(I.fallo.texto)}</div>` : ''}
       ${err}
       <div class="botones">${I.fallo
-        ? `<button type="button" class="btn-sec" data-accion="dlg-cerrar">Cancelar</button><button type="button" class="btn-sec" data-accion="df-imp-sin">Importar sin ${I.fallo.fotos.length ? (I.fallo.archivo ? 'lo que falta' : I.fallo.fotos.length === 1 ? 'esa foto' : 'esas fotos') : 'el archivo'}</button><button type="submit" class="btn-negro" id="df-imp-guardar">Reintentar</button>`
+        ? `<button type="button" class="btn-sec" data-accion="dlg-cerrar">Cancelar</button><button type="button" class="btn-sec" data-accion="df-imp-sin">Importar sin ${queFaltaDF(I.fallo)}</button><button type="submit" class="btn-negro" id="df-imp-guardar">Reintentar</button>`
         : `<button type="button" class="btn-sec" data-accion="df-imp-elegir"${ocupado ? ' disabled' : ''}>Elegir otro archivo</button><button type="button" class="btn-sec" data-accion="dlg-cerrar"${ocupado ? ' disabled' : ''}>Cancelar</button><button type="submit" class="btn-negro" id="df-imp-guardar"${ocupado ? ' disabled' : ''}>${ocupado ? 'Importando…' : 'Importar'}</button>`}</div>
     </form>`);
+}
+// Lo que no ha subido, para el botón «Importar sin …»
+function queFaltaDF(F) {
+  const n = (F.fotos.length ? 1 : 0) + (F.archivo ? 1 : 0) + (F.anexo ? 1 : 0);
+  return n > 1 ? 'lo que falta' : F.fotos.length ? (F.fotos.length === 1 ? 'esa foto' : 'esas fotos') : F.archivo ? 'el archivo' : 'el anexo';
 }
 function progresoImportarDF(I, hechas, texto) {
   I.subiendo.hechas = hechas;
@@ -3934,22 +3948,23 @@ async function subirFotoActaDF(I, f) {
   }
   return conReintentosDF(() => api('df_subir_foto', { nombre, mime, base64 }), 3);
 }
-async function subirArchivoActaDF(I, file) {
+async function subirArchivoActaDF(I, file, anexo) {
   let base64;
   try { base64 = await leerArchivoBase64(file); } catch (e) { return { ok: false, motivo: 'error', detalle: 'No se ha podido leer el archivo.' }; }
-  return conReintentosDF(() => api('df_subir_acta', { numero: I.acta.numero, fecha: I.acta.fecha, base64 }), 2);
+  return conReintentosDF(() => api('df_subir_acta', Object.assign({ numero: I.acta.numero, fecha: I.acta.fecha, base64 }, anexo ? { anexo: true } : {})), 2);
 }
 // Antes de importar: las fotos y el archivo del acta a Drive, uno a uno (lo ya subido no se repite). true = todo arriba
 async function subirArchivosImportarDF(I) {
   const fotos = fotosActaDF(I).filter(f => f.base64 && !I.urls[f.ref]);
   const archivo = I.pdf && !(I.pdfSubido && I.pdfSubido.de === I.pdf) ? I.pdf : null;
-  const total = fotos.length + (archivo ? 1 : 0);
+  const anexo = I.anexo && !(I.anexoSubido && I.anexoSubido.de === I.anexo) ? I.anexo : null;
+  const total = fotos.length + (archivo ? 1 : 0) + (anexo ? 1 : 0);
   I.fallo = null;
   if (!total) return true;
   I.subiendo = { hechas: 0, total, texto: '' };
   pintarImportarDF();
   const fallidas = [];
-  let errFoto = '', errArchivo = '';
+  let errFoto = '', errArchivo = '', errAnexo = '';
   for (let i = 0; i < fotos.length; i++) {
     if (DF_IMP !== I) return false;
     progresoImportarDF(I, i, `Subiendo las fotos a Drive: ${i + 1} de ${fotos.length}…`);
@@ -3963,13 +3978,20 @@ async function subirArchivosImportarDF(I) {
     if (r.ok) I.pdfSubido = { de: archivo, url: r.url, nombre: r.nombre };
     else errArchivo = textoErrorDF(r);
   }
+  if (anexo && DF_IMP === I) {
+    progresoImportarDF(I, fotos.length + (archivo ? 1 : 0), 'Subiendo el anexo fotográfico a Drive…');
+    const r = await subirArchivoActaDF(I, anexo, true);
+    if (r.ok) I.anexoSubido = { de: anexo, url: r.url, nombre: r.nombre };
+    else errAnexo = textoErrorDF(r);
+  }
   if (DF_IMP !== I) return false;
   I.subiendo = null;
-  if (!fallidas.length && !errArchivo) return true;
+  if (!fallidas.length && !errArchivo && !errAnexo) return true;
   const partes = [];
   if (fallidas.length) partes.push(`No se ${fallidas.length === 1 ? 'ha' : 'han'} podido subir ${plural(fallidas.length, 'foto', 'fotos')} (${fallidas.join(', ')}): ${errFoto}`);
   if (errArchivo) partes.push(`No se ha podido subir el archivo del acta: ${errArchivo}`);
-  I.fallo = { fotos: fallidas, archivo: !!errArchivo, texto: partes.join(' ') + ' Todavía no se ha importado nada.' };
+  if (errAnexo) partes.push(`No se ha podido subir el anexo fotográfico: ${errAnexo}`);
+  I.fallo = { fotos: fallidas, archivo: !!errArchivo, anexo: !!errAnexo, texto: partes.join(' ') + ' Todavía no se ha importado nada.' };
   return false;
 }
 
@@ -3994,6 +4016,7 @@ async function aplicarImportarDF(sinLoQueFalta) {
   const datos = { modo: 'aplicar', acta: actaParaEnviarDF(I.acta, I.urls), resolver };
   if (fotosActaDF(I).some(f => !I.urls[f.ref] && !f.url)) datos.omitir_fotos = true;   // sin imagen o sin subir (avisado)
   if (I.pdfSubido && I.pdfSubido.de === I.pdf) { datos.pdf_url = I.pdfSubido.url; datos.pdf_nombre = I.pdfSubido.nombre; }
+  if (I.anexo && I.anexoSubido && I.anexoSubido.de === I.anexo) { datos.anexo_url = I.anexoSubido.url; datos.anexo_nombre = I.anexoSubido.nombre; }
   I.fallo = null;
   I.subiendo = { hechas: 0, total: 0, texto: 'Importando el acta…' };
   pintarImportarDF();
@@ -4013,6 +4036,8 @@ async function aplicarImportarDF(sinLoQueFalta) {
       (r.fotos_omitidas && r.fotos_omitidas.length ? `; sin subir: ${r.fotos_omitidas.join(', ')}.` : '.'));
   }
   partes.push(r.pdf === true ? 'Archivo del acta guardado en Drive.' : r.pdf === false ? 'El archivo del acta NO se ha guardado: súbelo desde «Actas».' : 'Sin el archivo del acta: se puede subir desde «Actas».');
+  if (r.anexo) partes.push('Anexo fotográfico guardado en Drive.');
+  else if (I.anexo) partes.push('Sin el anexo fotográfico: se puede subir desde «Actas».');
   await trasDF(partes.join(' '));
   // Que no pase desapercibido: el acta está importada, pero sin su archivo
   if (r.pdf === false) alert('El acta se ha importado, pero su archivo no se ha podido guardar en Drive' + (r.pdf_error ? ' (' + r.pdf_error + ')' : '') + '.\n\nSúbelo desde «Actas» → «Subir el PDF o Word».');
@@ -4171,7 +4196,9 @@ function abrirActasDF() {
         ${fila('Fotos', fotos.length ? esc(plural(fotos.length, 'foto', 'fotos') + (otras.length ? ` (${otras.length} sin punto)` : '')) : '')}
         ${fila('Importada', esc(fechaHoraCorta(a.creado)) + (a.creado_por ? ' · ' + esc(a.creado_por) : ''))}</dl>
         <div class="botones" style="justify-content: flex-start; margin-top: 10px">${a.pdf ? `<a class="btn-peq" href="${esc(urlArchivo(a.pdf))}" target="_blank" rel="noopener">Ver el acta</a>` : '<span class="meta">Sin el archivo del acta.</span>'}
-          ${puede('editar_df') ? `<button type="button" class="btn-peq" data-accion="df-pdf" data-id="${esc(a.id)}">${a.pdf ? 'Cambiar el archivo' : 'Subir el PDF o Word'}</button>` : ''}</div>
+          ${puede('editar_df') ? `<button type="button" class="btn-peq" data-accion="df-pdf" data-tipo="acta" data-id="${esc(a.id)}">${a.pdf ? 'Cambiar el archivo' : 'Subir el PDF o Word'}</button>` : ''}</div>
+        ${'anexo' in a ? `<div class="botones" style="justify-content: flex-start; margin-top: 6px">${a.anexo ? `<a class="btn-peq" href="${esc(urlArchivo(a.anexo))}" target="_blank" rel="noopener">Ver el anexo fotográfico</a>` : '<span class="meta">Sin anexo fotográfico aparte.</span>'}
+          ${puede('editar_df') ? `<button type="button" class="btn-peq" data-accion="df-pdf" data-tipo="anexo" data-id="${esc(a.id)}">${a.anexo ? 'Cambiar el anexo' : 'Subir el anexo'}</button>` : ''}</div>` : ''}
         ${otras.length ? otrasFotosDF(otras) : ''}</div>
     </details>`;
   }).join('') : '<p class="meta">Aún no hay actas.</p>'));
@@ -5490,7 +5517,7 @@ function cerrarDlg() {
   $('dlg-caja').innerHTML = '';
   IMPORT = null; HECHO = null; EJEC = null; DESH = null; REVISAR = null; EDIT_PL = null; PROV_PL = null; NUEVO_PL = null; CONV = null;
   if (DF_EST && DF_EST.url) URL.revokeObjectURL(DF_EST.url);
-  DF_PUNTO = null; DF_IMP = null; DF_PDF_ACTA = null; DF_EST = null;
+  DF_PUNTO = null; DF_IMP = null; DF_PDF_ACTA = null; DF_ARCHIVO_ANEXO = false; DF_EST = null;
   if (FOTOS.hecho.length) limpiarFotosSin('hecho');
   if (DLG_FOCO && document.contains(DLG_FOCO)) DLG_FOCO.focus();
   DLG_FOCO = null;
@@ -6582,13 +6609,15 @@ const ACCIONES = {
   'df-abrir': (el) => abrirPuntoDF(el.dataset.id),
   'df-importar': () => abrirImportarDF(),
   'df-imp-elegir': () => { $('input-df').value = ''; $('input-df').click(); },
-  'df-imp-pdf': () => { DF_PDF_ACTA = null; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
+  'df-imp-pdf': () => { DF_PDF_ACTA = null; DF_ARCHIVO_ANEXO = false; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
   'df-imp-quitar-pdf': () => { if (DF_IMP) { DF_IMP.pdf = null; pintarImportarDF(); } },
+  'df-imp-anexo': () => { DF_PDF_ACTA = null; DF_ARCHIVO_ANEXO = true; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
+  'df-imp-quitar-anexo': () => { if (DF_IMP) { DF_IMP.anexo = null; pintarImportarDF(); } },
   'df-actas': () => abrirActasDF(),
   'df-publicar': (el) => publicarDecisionesDF(el),
   'df-copiar-frase': (el) => copiarFraseDF(el),
   'df-estudio': () => abrirEstudioDF(),
-  'df-pdf': (el) => { DF_PDF_ACTA = el.dataset.id; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
+  'df-pdf': (el) => { DF_PDF_ACTA = el.dataset.id; DF_ARCHIVO_ANEXO = el.dataset.tipo === 'anexo'; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
   'df-reabrir': (el) => marcarDF(false, el),
   'df-l-ejecutado': (el) => ejecutadoLineaDF(el),
   'df-l-descartar': (el) => descartarLineaDF(el),
