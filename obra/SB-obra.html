@@ -141,6 +141,8 @@
   .marca.roja { background: var(--rojo); border-color: var(--rojo); color: var(--white); }
   .marca.borde-rojo { background: var(--white); border-color: var(--rojo); color: var(--rojo); }
   .marca.verde { background: var(--verde-fondo); border-color: var(--verde-borde); color: var(--verde-texto); }
+  .marca.naranja { background: #FFF6EE; border-color: #F2B98A; color: #7C2D00; }
+  .marcas .df-sin-comprobar { flex-basis: 100%; }
   .meta { font-size: 12px; color: var(--slate); line-height: 1.5; }
   .meta strong { font-weight: 500; color: var(--text); }
 
@@ -3054,9 +3056,12 @@ const dfPorId = (id) => dfPuntos().find(p => p.id === id);
 const dfActas = () => ((D && D.df_actas) || []).slice().sort((a, b) => Number(b.numero) - Number(a.numero));
 const dfActaPorNumero = (n) => (n === '' || n === null || n === undefined ? null : dfActas().find(a => Number(a.numero) === Number(n)) || null);
 const dfComentarios = (id) => ((D && D.df_comentarios) || []).filter(c => c.id_punto === id).sort((a, b) => (String(a.creado) < String(b.creado) ? -1 : 1));
-const dfFinal = (e) => /^(ejecutado|hecho)$/i.test(String(e || '').trim());
+const dfFinal = (e) => /^(ejecutado|hecho|cerrado)$/i.test(String(e || '').trim());
+// «Cerrado» (desde el acta 05, 14/12/2026): la DF lo da por concluido sin haber podido comprobar que se ha ejecutado.
+// Pasa a «Listo», con el aviso «Cerrado por la DF sin comprobar» (igual que en el Worker, dfSinComprobar_)
+const dfSinComprobar = (e) => /^cerrado$/i.test(String(e || '').trim());
 const dfDescartado = (p) => verdadero(p.descartado);
-// Listo = ejecutado (oficina técnica), dado por ejecutado en el acta o descartado (no se va a ejecutar)
+// Listo = ejecutado (oficina técnica), cerrado en el acta (ejecutado, hecho o cerrado sin comprobar) o descartado (no se va a ejecutar)
 const dfListo = (p) => verdadero(p.ejecutado) || dfFinal(p.estado_df) || dfDescartado(p);
 const dfMarcable = (p) => p.apartado === 'Seguimiento' || p.apartado === 'Tarea';
 const nActa = (n) => (n === '' || n === null || n === undefined ? '' : 'Acta ' + String(n).padStart(2, '0'));
@@ -3301,7 +3306,7 @@ function pintarFlujoDF() {
     <li><strong>Llega el acta.</strong> PM2 envía el acta en Word después de cada visita o reunión.</li>
     <li><strong>Claude la prepara.</strong> Oficina técnica abre una conversación nueva en el proyecto «Automatización de procesos» de Claude, adjunta el Word y ${ot ? 'escribe esta frase' : 'pide que la importe'}. Claude devuelve el archivo acta-NN.json, con las fotos dentro, y explica los avisos.${claude}</li>
     <li><strong>Se importa.</strong> «Importar acta» → elegir el .json → revisar la vista previa y los avisos → elegir el Word en «Archivo del acta» → «Importar». Las actas van en orden: no se puede importar una anterior a la última. Si algo sale mal, se deshace desde Historial.</li>
-    <li><strong>Qué cambia.</strong> Cada punto se reconoce por obra, apartado y código, y se queda el texto del acta más nueva. Lo que PM2 da por ejecutado pasa a «Listo». Las fotos van con su punto; las que no cita ninguno están en «Actas», como «Otras fotos de la visita».</li>
+    <li><strong>Qué cambia.</strong> Cada punto se reconoce por obra, apartado y código, y se queda el texto del acta más nueva. Lo que PM2 da por ejecutado pasa a «Listo»; lo que cierra sin haber podido comprobarlo («Cerrado») también, con el aviso naranja «Cerrado por la DF sin comprobar». Las fotos van con su punto; las que no cita ninguno están en «Actas», como «Otras fotos de la visita».</li>
     <li><strong>Seguimiento y tareas.</strong> Oficina técnica y jefe de obra ponen responsable, plazo y urgente, y marcan lo ejecutado con su fecha: desplegando la tarjeta o en su ficha (pulsando el código). Solo oficina técnica descarta lo que no se va a hacer. Jefe de obra, encargado y estudio pueden comentar.</li>
     <li><strong>La DF lo confirma.</strong> En el acta siguiente, lo ejecutado sale «Confirmado por la DF»; si PM2 no lo da por ejecutado, se avisa en rojo. Lo pendiente que viene de un acta anterior también se marca en rojo.</li>
     <li><strong>Estado para el estudio.</strong> Cuando hace falta, oficina técnica pulsa «Enviar estado al estudio»: le llega por email, desde arquitectura@, un archivo CSV con cada punto de seguimiento y cada tarea de las obras elegidas y su estado en la herramienta: sin ejecutar, en ejecución (con responsable o plazo), ejecutado (marcado aquí) o descartado.</li>
@@ -3360,8 +3365,10 @@ function dfArrastrado(p) {
   return 'Pendiente desde el ' + (a ? nActa(a.numero).toLowerCase() : fechaDM(f));
 }
 
-// Qué dice la DF de lo que oficina técnica marcó como ejecutado
+// Qué dice la DF de lo que oficina técnica marcó como ejecutado (y de lo que cierra sin haberlo podido comprobar)
+const TITULO_SIN_COMPROBAR_DF = 'La DF lo da por concluido, pero no ha podido comprobar que se haya ejecutado';
 function confirmacionDF(p) {
+  if (dfSinComprobar(p.estado_df)) return { clase: 'naranja', titulo: TITULO_SIN_COMPROBAR_DF, texto: 'Cerrado por la DF sin comprobar' + (p.confirmado_df ? ' · ' + nActa(p.confirmado_df) : '') };
   if (dfFinal(p.estado_df)) return { clase: 'verde', texto: 'Confirmado por la DF' + (p.confirmado_df ? ' · ' + nActa(p.confirmado_df) : '') };
   if (!verdadero(p.ejecutado)) return null;
   const ult = dfActaPorNumero(p.ultima_acta);
@@ -3402,7 +3409,7 @@ function tarjetaDF(p) {
   if (dfMarcable(p) && p.estado_df && !listo && !/^pendiente$/i.test(p.estado_df)) marcas.push(`<span class="marca">${esc(p.estado_df)}</span>`);
   if (verdadero(p.ejecutado)) marcas.push(`<span class="marca verde">Ejecutado ${esc(fechaDM(p.fecha_ejecucion))}</span>`);
   const conf = dfMarcable(p) ? confirmacionDF(p) : null;
-  if (conf) marcas.push(`<span class="marca${conf.clase ? ' ' + conf.clase : ''}">${esc(conf.texto)}</span>`);
+  if (conf) marcas.push(`<span class="marca${conf.clase ? ' ' + conf.clase : ''}"${conf.titulo ? ` title="${esc(conf.titulo)}"` : ''}>${esc(conf.texto)}</span>`);
   if (!listo && p.plazo) {
     const vencido = soloFecha(p.plazo) < D.hoy;
     marcas.push(`<span class="marca${vencido ? ' borde-rojo' : ''}">${vencido ? 'Plazo vencido ' : 'Plazo '}${esc(fechaDM(p.plazo))}</span>`);
@@ -3566,7 +3573,10 @@ function htmlPuntoDF(p) {
     const lineas = [dfDescartado(p) ? `<strong>Descartado el ${esc(fechaDMA(p.fecha_descarte))}: no se va a ejecutar</strong>${p.descartado_por ? ` <span class="meta">(lo marcó ${esc(p.descartado_por)})</span>` : ''}${p.motivo_descarte ? `<br><span class="meta">Motivo: ${esc(p.motivo_descarte)}</span>` : ''}`
       : verdadero(p.ejecutado) ? `<strong>Ejecutado el ${esc(fechaDMA(p.fecha_ejecucion))}</strong>${p.ejecutado_por ? ` <span class="meta">(lo marcó ${esc(p.ejecutado_por)})</span>` : ''}`
       : dfFinal(p.estado_df) ? '<strong>Listo</strong>' : '<strong>Pendiente</strong>'];
-    if (conf && !dfDescartado(p)) lineas.push(`<span class="marca${conf.clase ? ' ' + conf.clase : ''}">${esc(conf.texto)}</span>`);
+    if (conf && !dfDescartado(p)) lineas.push(`<span class="marca${conf.clase ? ' ' + conf.clase : ''}"${conf.titulo ? ` title="${esc(conf.titulo)}"` : ''}>${esc(conf.texto)}</span>`);
+    if (dfSinComprobar(p.estado_df) && !dfDescartado(p) && !verdadero(p.ejecutado)) {
+      lineas.push(`<span class="meta df-sin-comprobar">${esc(TITULO_SIN_COMPROBAR_DF)}.${marcar ? ' Si se ha hecho, márcalo como ejecutado.' : ''}</span>`);
+    }
     if (dfArrastrado(p)) lineas.push(`<span class="marca roja">${esc(dfArrastrado(p))}</span>`);
     let form = '';
     if (marcar) {
