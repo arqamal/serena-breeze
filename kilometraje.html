@@ -1108,24 +1108,77 @@ function enviar() {
     .finally(() => { btn.disabled = false; btn.textContent = 'Enviar por correo →'; });
 }
 
-// ─── PDF (una página por fecha) ─────────────────────────────────────
+// ─── PDF (resumen + una página por fecha) ───────────────────────────
 // ctx: { nombre, nif, mes, tarifa, D:[{fecha, origen, destino, motivo, km, importe}], firma?: dataURL, firmaTxt? }
+// Página 1 (o las que haga falta): resumen informativo con el total, sin firmas.
+// Después, una página por desplazamiento con sus recuadros de firma.
 function construirPdf(ctx) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight();
   const D = ctx.D;
+  const generado = new Date().toLocaleDateString('es-ES');
   let firmaProps = null;
   if (ctx.firma) { try { firmaProps = doc.getImageProperties(ctx.firma); } catch (e) { firmaProps = null; } }
 
-  D.forEach((x, i) => {
-    if (i > 0) doc.addPage();
+  const cabecera = titulo => {
     doc.setFillColor(26, 26, 26); doc.rect(0, 0, w, 24, 'F');
     doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
-    doc.text('LIQUIDACIÓN DE KILOMETRAJE', 14, 12);
+    doc.text(titulo, 14, 12);
     doc.setTextColor(204, 204, 204); doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-    doc.text(EMPRESA + '  ·  ' + mesTxt(ctx.mes) + '  ·  Generado el ' + new Date().toLocaleDateString('es-ES'), 14, 19);
+    doc.text(EMPRESA + '  ·  ' + mesTxt(ctx.mes) + '  ·  Generado el ' + generado, 14, 19);
+  };
+  const pie = txt => {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(176, 170, 159);
+    doc.text(txt, w - 14, h - 10, { align: 'right' });
+  };
+  const totalKm = r2(D.reduce((s, x) => s + x.km, 0));
+  const total = r2(D.reduce((s, x) => s + x.importe, 0));
+  const fechas = D.map(x => x.fecha).sort();
 
+  // ── Resumen ──
+  cabecera('LIQUIDACIÓN DE KILOMETRAJE · RESUMEN');
+  const datos = [
+    ['Trabajador', ctx.nombre + '  ·  NIF ' + ctx.nif],
+    ['Mes de liquidación', mesTxt(ctx.mes)],
+    ['Fechas de los viajes', fechas.length ? (fechas[0] === fechas[fechas.length - 1] ? fechaEs(fechas[0]) : 'del ' + fechaEs(fechas[0]) + ' al ' + fechaEs(fechas[fechas.length - 1])) : '—'],
+    ['Desplazamientos', String(D.length)],
+    ['Kilómetros', fmtNum(totalKm) + ' km (ida y vuelta)'],
+    ['Tarifa', fmtNum(ctx.tarifa) + ' €/km'],
+    ['Total a abonar', eur(total)]
+  ];
+  doc.autoTable({
+    startY: 36, margin: { left: 14, right: 14 }, theme: 'plain', body: datos,
+    styles: { font: 'helvetica', fontSize: 11, textColor: [42, 37, 32], cellPadding: 3.2 },
+    alternateRowStyles: { fillColor: [242, 242, 242] },
+    columnStyles: { 0: { cellWidth: 52, fontStyle: 'bold', textColor: [107, 114, 128] } },
+    didParseCell: d => {
+      if (d.section === 'body' && d.row.index === datos.length - 1) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fontSize = 13; d.cell.styles.textColor = [17, 17, 17]; }
+    }
+  });
+  // Desglose por motivo (como mucho tres filas: el resumen cabe siempre en una cara)
+  const porMotivo = {};
+  D.forEach(x => { const m = porMotivo[x.motivo] || (porMotivo[x.motivo] = { n: 0, km: 0, importe: 0 }); m.n++; m.km = r2(m.km + x.km); m.importe = r2(m.importe + x.importe); });
+  doc.autoTable({
+    startY: doc.lastAutoTable.finalY + 10, margin: { left: 14, right: 14 }, theme: 'plain',
+    head: [['Motivo', 'Desplazamientos', 'Km', 'Importe']],
+    body: Object.keys(porMotivo).sort().map(k => [k, String(porMotivo[k].n), fmtNum(porMotivo[k].km), eur(porMotivo[k].importe)]),
+    foot: [['Total', String(D.length), fmtNum(totalKm), eur(total)]],
+    styles: { font: 'helvetica', fontSize: 10, textColor: [42, 37, 32], cellPadding: 3 },
+    headStyles: { fillColor: [17, 17, 17], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
+    footStyles: { fillColor: [255, 255, 255], textColor: [17, 17, 17], fontStyle: 'bold', lineWidth: { top: 0.4 }, lineColor: [17, 17, 17] },
+    alternateRowStyles: { fillColor: [242, 242, 242] },
+    columnStyles: { 1: { halign: 'right', cellWidth: 36 }, 2: { halign: 'right', cellWidth: 30 }, 3: { halign: 'right', cellWidth: 34 } },
+    didParseCell: d => { if (d.section !== 'body' && d.column.index >= 1) d.cell.styles.halign = 'right'; }
+  });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(107, 114, 128);
+  doc.text('Resumen informativo. El detalle de cada desplazamiento, con las firmas, está en las páginas siguientes (una por fecha).', 14, doc.lastAutoTable.finalY + 8);
+  pie('Resumen');
+
+  // ── Una página por desplazamiento ──
+  D.forEach((x, i) => {
+    doc.addPage();
+    cabecera('LIQUIDACIÓN DE KILOMETRAJE');
     const body = [
       ['Trabajador', ctx.nombre + '  ·  NIF ' + ctx.nif],
       ['Fecha', fechaEs(x.fecha)],
@@ -1162,8 +1215,7 @@ function construirPdf(ctx) {
       doc.text(doc.splitTextToSize(ctx.firmaTxt || 'Firmado electrónicamente', bw), 14, y + 3 + 34 + 4);
     }
 
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(176, 170, 159);
-    doc.text('Desplazamiento ' + (i + 1) + ' de ' + D.length, w - 14, h - 10, { align: 'right' });
+    pie('Desplazamiento ' + (i + 1) + ' de ' + D.length);
   });
   return doc;
 }
