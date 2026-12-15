@@ -702,31 +702,85 @@ async function llamarBackend_(payload, etiqueta) {
   throw ultimoError;
 }
 
+// ═══════════════ COLA DE ESCRITURAS ═══════════════
+// Todas las escrituras al Sheet (guardar un campo, insertar o borrar una
+// fila) pasan por aquí y se ejecutan UNA DETRÁS DE OTRA, en el orden en que
+// se piden. Es imprescindible desde que se insertan/borran filas: insertar
+// la fila de una entrada nueva desplaza lo que hay debajo, así que marcar
+// una casilla de esa entrada tiene que esperar a que la fila exista.
+let colaEscrituras_ = Promise.resolve();
+function encolarEscritura_(fn) {
+  const p = colaEscrituras_.then(fn, fn);
+  colaEscrituras_ = p.catch(() => {});
+  return p;
+}
+
+// Ejecuta una escritura y devuelve true/false. Los errores se muestran en
+// pantalla; ninguna escritura falla en silencio.
+async function escribirBackend_(payload, etiqueta, descripcionError) {
+  try {
+    const res = await llamarBackend_(payload, etiqueta);
+    if (!res.ok) {
+      console.warn('[decenales]', etiqueta, '→ el backend lo rechazó:', res.motivo || res.detalle);
+      mostrarErrorGuardado_(descripcionError + ': ' + (res.detalle || res.motivo || 'el backend lo rechazó') + '.');
+      return false;
+    }
+    console.log('[decenales]', etiqueta, '→ OK', res.celda || res.filaHoja || '');
+    ocultarErrorGuardado_();
+    return true;
+  } catch (err) {
+    console.error('[decenales]', etiqueta, '→ falló tras', REINTENTOS_BACKEND, 'intentos:', err.message);
+    mostrarErrorGuardado_(descripcionError + ' tras ' + REINTENTOS_BACKEND + ' intentos (' + err.message + ').');
+    return false;
+  }
+}
+
+function puedeEscribir_(promo) {
+  if (!DATA_URL) return false;
+  if (!STATE[promo] || !STATE[promo].cargado) {
+    mostrarErrorGuardado_('No se ha guardado: ' + promo + ' no llegó a cargar del Sheet, así que no hay fila real donde escribir. Recarga la pestaña.');
+    return false;
+  }
+  return true;
+}
+
 // ═══════════════ GUARDADO EN EL SHEET (al editar) ═══════════════
 // Un campo por llamada, igual que en el backend — nunca la fila entera.
-async function guardarCampoBackend_(seccion, filaIdx, columnaIdx, valor) {
-  if (!DATA_URL) return;
-  if (!STATE[PROMO_ACTUAL] || !STATE[PROMO_ACTUAL].cargado) {
-    console.warn('[decenales] no se guarda', seccion, filaIdx, columnaIdx, '— esta promoción no llegó a cargar del backend, así que no hay fila real a la que escribir.');
-    mostrarErrorGuardado_('No se ha guardado: esta promoción no llegó a cargar del Sheet, así que no hay fila real donde escribir. Recarga la pestaña.');
-    return;
-  }
-  const etiqueta = 'guardar ' + PROMO_ACTUAL + ' ' + seccion + '[' + filaIdx + ',' + columnaIdx + ']';
-  try {
-    const res = await llamarBackend_({ accion: 'guardar', promocion: PROMO_ACTUAL, seccion, fila: filaIdx, columna: columnaIdx, valor }, etiqueta);
-    if (!res.ok) {
-      // Esto es un rechazo REAL del backend (llegó JSON válido, pero dijo que no) — lo
-      // más habitual es que falte la sección entera en el Sheet ("Fila fuera de rango").
-      console.warn('[decenales]', etiqueta, '→ el backend lo rechazó:', res.motivo || res.detalle);
-      mostrarErrorGuardado_('No se ha guardado (' + seccion + '): ' + (res.detalle || res.motivo || 'el backend lo rechazó') + '.');
-    } else {
-      console.log('[decenales] guardado', PROMO_ACTUAL, seccion, filaIdx, columnaIdx, '=', valor);
-      ocultarErrorGuardado_();
-    }
-  } catch (err) {
-    console.error('[decenales]', etiqueta, '→ NO GUARDADO tras', REINTENTOS_BACKEND, 'intentos:', err.message);
-    mostrarErrorGuardado_('No se ha guardado un cambio (' + seccion + ') tras ' + REINTENTOS_BACKEND + ' intentos (' + err.message + '). Vuelve a editar ese campo.');
-  }
+// La promoción se fija EN EL MOMENTO de pedir el guardado (no cuando la cola
+// llega a él): si mientras tanto se cambia de pestaña, el cambio va a la
+// promoción en la que se hizo.
+function guardarCampoBackend_(seccion, filaIdx, columnaIdx, valor) {
+  const promo = PROMO_ACTUAL;
+  if (!puedeEscribir_(promo)) return Promise.resolve(false);
+  const etiqueta = 'guardar ' + promo + ' ' + seccion + '[' + filaIdx + ',' + columnaIdx + ']';
+  return encolarEscritura_(() => escribirBackend_(
+    { accion: 'guardar', promocion: promo, seccion, fila: filaIdx, columna: columnaIdx, valor },
+    etiqueta, 'No se ha guardado (' + seccion + ')'
+  ));
+}
+
+function insertarFilaBackend_(promo, seccion, fila, valores) {
+  if (!puedeEscribir_(promo)) return Promise.resolve(false);
+  return encolarEscritura_(() => escribirBackend_(
+    { accion: 'insertar_fila', promocion: promo, seccion, fila, valores },
+    'insertar ' + promo + ' ' + seccion + '[' + fila + ']', 'No se ha podido añadir la fila en ' + seccion
+  ));
+}
+
+function borrarFilaBackend_(promo, seccion, fila, esperado) {
+  if (!puedeEscribir_(promo)) return Promise.resolve(false);
+  return encolarEscritura_(() => escribirBackend_(
+    { accion: 'borrar_fila', promocion: promo, seccion, fila, esperado },
+    'borrar ' + promo + ' ' + seccion + '[' + fila + ']', 'No se ha podido borrar la fila de ' + seccion
+  ));
+}
+
+// Si añadir o borrar una fila falla, la pantalla ya no refleja el Sheet:
+// se vuelve a cargar esa promoción para enseñar lo que hay de verdad (el
+// aviso de error se mantiene para que se vea qué pasó).
+async function resincronizarPromo_(promo) {
+  STATE[promo].cargado = false;
+  await cargarPromocionBackend_(promo);
 }
 function mostrarErrorGuardado_(mensaje) {
   const el = document.getElementById('guardado-error');
@@ -779,6 +833,7 @@ function initState(codigo) {
     c93: 0, q93: 0, s93: 0, z93: 0, m2: 0, informesParciales: 0,
     multVilla: 0, multBloque: 0, multPiscina: 0,
     fases: [], entradas: [],
+    pagosEnHoja: 0,
     seccionesFaltantes: [],
     entregaCuenta: { concepto: 'ENTREGA A CUENTA 30%', fecha: '', primaReal: 0, ipsTasas: 0 }
   };
@@ -1254,15 +1309,26 @@ function onToggleFase(chk) {
 function onNombreFase(input) {
   STATE[PROMO_ACTUAL].fases[parseInt(input.dataset.faseNombre)].nombre = input.value;
 }
+// Añadir/borrar fase ahora crea/elimina la fila en el Sheet (antes solo en
+// pantalla, y al marcar casillas no había fila donde escribir).
 function anadirFase() {
-  const st = STATE[PROMO_ACTUAL];
-  st.fases.push({ nombre: 'FASE ' + (st.fases.length + 1), marcados: [] });
+  const promo = PROMO_ACTUAL, st = STATE[promo];
+  if (!puedeEscribir_(promo)) return;
+  const n = st.fases.length;
+  const nombre = 'FASE ' + (n + 1);
+  st.fases.push({ nombre, marcados: [] });
   renderFases(st); recalc();
+  insertarFilaBackend_(promo, 'FASES', n, [nombre, ''])
+    .then(ok => { if (!ok) resincronizarPromo_(promo); });
 }
 function borrarFase(idx) {
-  const st = STATE[PROMO_ACTUAL];
+  const promo = PROMO_ACTUAL, st = STATE[promo];
+  if (!puedeEscribir_(promo)) return;
+  const nombre = st.fases[idx].nombre;
   st.fases.splice(idx, 1);
   renderFases(st); recalc();
+  borrarFilaBackend_(promo, 'FASES', idx, nombre)
+    .then(ok => { if (!ok) resincronizarPromo_(promo); });
 }
 
 // ═══════════════ ENTRADAS EN COBERTURA (configurable) ═══════════════
@@ -1301,22 +1367,75 @@ function onToggleEntrada(chk) {
 function onNombreEntrada(input) {
   STATE[PROMO_ACTUAL].entradas[parseInt(input.dataset.entradaNombre)].nombre = input.value;
 }
+// Cada entrada en cobertura tiene DOS filas en el Sheet: la suya en ENTRADAS
+// y su pago en PAGOS (posición entrada+1, porque la 0 es la entrega a
+// cuenta). Añadir/borrar una entrada crea/elimina las dos.
 function anadirEntrada() {
-  const st = STATE[PROMO_ACTUAL];
+  const promo = PROMO_ACTUAL, st = STATE[promo];
+  if (!puedeEscribir_(promo)) return;
   sincronizarPagosEntradas_(st);
   const ordinales = ['1ª', '2ª', '3ª', '4ª', '5ª', '6ª', '7ª', '8ª'];
   const n = st.entradas.length;
-  st.entradas.push({
+  const nueva = {
     nombre: 'ENTRADA ' + (n + 1), marcados: [],
     pagoConcepto: (ordinales[n] || (n + 1) + 'ª') + ' ENTRADA', pagoFecha: '', pagoPrimaReal: 0, pagoIpsTasas: 0
-  });
+  };
+  st.entradas.push(nueva);
   renderPromo();
+
+  // Fila de ENTRADAS + fila(s) de PAGOS como UNA sola operación en la cola:
+  // así cualquier casilla o importe que se toque de la entrada nueva espera
+  // a que sus filas existan, y nunca se cuela en medio.
+  const desc = 'No se ha podido añadir la entrada';
+  encolarEscritura_(async () => {
+    const ok = await escribirBackend_({ accion: 'insertar_fila', promocion: promo, seccion: 'ENTRADAS', fila: n, valores: [nueva.nombre, ''] },
+      'insertar ' + promo + ' ENTRADAS[' + n + ']', desc);
+    if (!ok) return false;
+    // Pago de la entrada nueva: posición n+1 de PAGOS. Si la pestaña tenía
+    // menos filas de pago de las que debería, se completan las que faltan
+    // (con lo que hay en pantalla) para que cada pago quede en su sitio.
+    const filaPago = n + 1;
+    for (let k = Math.min(st.pagosEnHoja, filaPago); k <= filaPago; k++) {
+      const v = k === 0
+        ? [st.entregaCuenta.concepto, st.entregaCuenta.fecha, st.entregaCuenta.primaReal, st.entregaCuenta.ipsTasas]
+        : [st.entradas[k - 1].pagoConcepto, st.entradas[k - 1].pagoFecha, st.entradas[k - 1].pagoPrimaReal, st.entradas[k - 1].pagoIpsTasas];
+      const okPago = await escribirBackend_({ accion: 'insertar_fila', promocion: promo, seccion: 'PAGOS', fila: k, valores: v },
+        'insertar ' + promo + ' PAGOS[' + k + ']', desc + ' (fila de pago)');
+      if (!okPago) return false;
+      st.pagosEnHoja++;
+    }
+    return true;
+  }).then(ok => { if (!ok) resincronizarPromo_(promo); });
 }
 function borrarEntrada(idx) {
-  const st = STATE[PROMO_ACTUAL];
+  const promo = PROMO_ACTUAL, st = STATE[promo];
+  if (!puedeEscribir_(promo)) return;
   sincronizarPagosEntradas_(st);
+  const e = st.entradas[idx];
+  // Borrar la entrada borra también su fila de pago: si tiene algo
+  // registrado, se pide confirmación antes.
+  if ((e.pagoPrimaReal || e.pagoIpsTasas || e.pagoFecha) &&
+      !confirm('La ' + e.nombre + ' tiene un pago registrado (' + e.pagoConcepto + (e.pagoFecha ? ', ' + e.pagoFecha : '') +
+               ', ' + eur(e.pagoPrimaReal + e.pagoIpsTasas) + '). Se borrará también del Sheet. ¿Seguir?')) return;
   st.entradas.splice(idx, 1);
   renderPromo();
+
+  // Una sola operación en la cola: primero la fila de ENTRADAS, comprobando
+  // que en el Sheet sigue siendo la misma; solo si eso sale bien, su pago.
+  const desc = 'No se ha podido borrar la entrada';
+  encolarEscritura_(async () => {
+    const ok = await escribirBackend_({ accion: 'borrar_fila', promocion: promo, seccion: 'ENTRADAS', fila: idx, esperado: e.nombre },
+      'borrar ' + promo + ' ENTRADAS[' + idx + ']', desc);
+    if (!ok) return false;
+    const filaPago = idx + 1;
+    if (filaPago < st.pagosEnHoja) {
+      const okPago = await escribirBackend_({ accion: 'borrar_fila', promocion: promo, seccion: 'PAGOS', fila: filaPago },
+        'borrar ' + promo + ' PAGOS[' + filaPago + ']', desc + ' (fila de pago)');
+      if (!okPago) return false;
+      st.pagosEnHoja--;
+    }
+    return true;
+  }).then(ok => { if (!ok) resincronizarPromo_(promo); });
 }
 // Guarda en STATE los campos de pago de cada entrada tal como están en
 // pantalla ahora mismo, antes de añadir/quitar una fila (si no, se pierde
@@ -1673,6 +1792,11 @@ function aplicarDatosBackend_(codigo, d) {
     primaReal: Number(primero.primaReal) || 0,
     ipsTasas: Number(primero.ipsTasas) || 0
   } : { concepto: 'ENTREGA A CUENTA', fecha: '', primaReal: 0, ipsTasas: 0 };
+
+  // Cuántas filas de PAGOS hay de verdad en el Sheet (entrega + una por
+  // entrada, en teoría). Hace falta para saber dónde insertar el pago de una
+  // entrada nueva aunque la pestaña no esté perfectamente cuadrada.
+  st.pagosEnHoja = pagos.length;
 
   st.entradas = entradasBase.map((e, i) => {
     const p = resto[i] || {};
