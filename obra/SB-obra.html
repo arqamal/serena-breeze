@@ -447,6 +447,7 @@
   .df-est-grupo .meta { display: block; }
   .df-est-obras { display: flex; flex-wrap: wrap; gap: 0 20px; }
   .df-est-resumen { overflow-x: auto; margin: 4px 0 8px; }
+  .df-est-fotos { margin: 10px 0 0; font-size: 14px; }
   .df-est-tabla thead th { vertical-align: bottom; }
   .df-est-tabla thead th + th { text-align: right; }
   .df-est-tabla td { text-align: right; font-variant-numeric: tabular-nums; }
@@ -1169,7 +1170,7 @@ let D = null;          // datos: hoy, trabajos, contactos…
 let TAB = null;
 const PROMO = { trabajo: '', duda: '', avance: '' };
 let PARA = '';
-const FOTOS = { trabajo: [], duda: [], avance: [], hecho: [] };  // { file, url }
+const FOTOS = { trabajo: [], duda: [], avance: [], hecho: [], dfl: [], dfe: [] };  // { file, url, subida? } · dfl/dfe: lo ejecutado de la DF (tarjeta / ficha)
 let fotoDestino = null;
 
 const $ = (id) => document.getElementById(id);
@@ -1982,8 +1983,9 @@ function anadirFotos(e) {
     return;
   }
   const lista = FOTOS[fotoDestino];
+  const max = maxFotos(fotoDestino);
   Array.from(e.target.files || []).forEach(file => {
-    if (lista.length >= MAX_FOTOS || !/^image\//.test(file.type || 'image/')) return;
+    if (lista.length >= max || !/^image\//.test(file.type || 'image/')) return;
     lista.push({ file, url: URL.createObjectURL(file) });
   });
   e.target.value = '';
@@ -1992,6 +1994,7 @@ function anadirFotos(e) {
 
 function pintarFotos(dest) {
   const cont = $('fotos-' + dest);
+  if (!cont) return;   // la tarjeta o la ficha ya no está a la vista: se pintan al volver
   cont.innerHTML = FOTOS[dest].map((f, i) => `<div class="foto"><img src="${f.url}" alt="Foto ${i + 1}"><button type="button" aria-label="Quitar foto ${i + 1}" data-quitar="${i}">×</button></div>`).join('');
   cont.querySelectorAll('[data-quitar]').forEach(b => b.addEventListener('click', () => {
     const i = Number(b.dataset.quitar);
@@ -3055,6 +3058,9 @@ let DF_FOCO = false;      // al desplegarla, el foco a su primer campo
 let NUM_HIST_DF = 0;
 const DF_DESL = {};       // foto a la vista en el deslizante de cada tarjeta desplegada: { 'DF-012': 2 }
 const MAX_FOTOS_DF = 10;  // fotos que se añaden a mano de una vez
+const MAX_FOTOS_EJEC_DF = 10;  // fotos de lo ejecutado al marcarlo (tarjeta o ficha)
+const maxFotos = (dest) => (dest === 'dfl' || dest === 'dfe' ? MAX_FOTOS_EJEC_DF : MAX_FOTOS);
+let FOTOS_DFL_ID = null;  // tarjeta a la que van las fotos de lo ejecutado (FOTOS.dfl)
 const MAX_BYTES_ACTA_DF = 20 * 1024 * 1024;
 const MIMES_FOTO_DF = ['image/jpeg', 'image/png', 'image/webp'];
 let ESPERA_REINTENTO_DF = 800;   // ms antes de reintentar una subida (se alarga en cada intento)
@@ -3107,7 +3113,7 @@ function dfFotosDe(id) {
   }
   return (DF_IDX.mapa.get(id) || []).map(x => x.f);
 }
-const pieFotoDF = (f, conActa) => [conActa === false ? '' : deActaDF(f) ? nActa(f.numero_acta) : 'Añadida ' + fechaDM(f.creado), f.ref, f.zona, f.pie].filter(Boolean).join(' · ');
+const pieFotoDF = (f, conActa) => [conActa === false ? '' : deActaDF(f) ? nActa(f.numero_acta) : f.origen === 'ejecucion' ? '' : 'Añadida ' + fechaDM(f.creado), f.ref, f.zona, f.pie].filter(Boolean).join(' · ');
 // Una foto en rejilla (ficha del punto y «Otras fotos de la visita»); al pulsarla, en grande
 function fotoRejillaDF(f, quitar, conActa) {
   const src = urlArchivo(f.url);
@@ -3233,10 +3239,14 @@ const MENSAJES_DF = {
   obras_invalidas: 'Alguna obra ya no tiene seguimiento ni tareas ({d}): cierra, recarga la página y vuelve a intentarlo.',
   csv_invalido: 'El archivo no se ha podido preparar bien: recarga la página y vuelve a intentarlo.',
   falta_actualizar_envio: 'Falta actualizar la aplicación web de envío (EnviarActasObra.gs, en la cuenta de arquitectura) para que admita el CSV.',
+  fotos_cambiadas: 'Las fotos de lo ejecutado han cambiado mientras tanto (alguien ha añadido o enviado alguna). Revisa lo que se va a enviar y vuelve a pulsar «Enviar al estudio».',
+  demasiadas_fotos: 'Hay demasiadas fotos de lo ejecutado para un envío ({d}; como mucho 200): elige menos obras.',
   envio_fallido: 'No se ha podido enviar el correo desde arquitectura',
   error_drive: 'Drive no ha respondido bien'
 };
 function textoErrorDF(r) {
+  if (r.motivo === 'falta_actualizar_envio' && r.detalle === 'fotos') return 'Falta actualizar la aplicación web de envío (EnviarActasObra.gs, en la cuenta de arquitectura) para que mande las fotos en ZIP. No se ha enviado nada.';
+  if (r.motivo === 'falta_estructura' && r.detalle === 'enviada_estudio') return 'Falta la columna «enviada_estudio» en la pestaña «DF fotos» de la Sheet: escríbela al final de la fila 1 y vuelve a intentarlo.';
   if (r.motivo === 'falta_estructura' && r.detalle === 'anexo') return 'Falta la columna «anexo» en la pestaña «DF actas» de la Sheet: escríbela al final de la fila 1 y vuelve a intentarlo.';
   if (r.motivo === 'falta_estructura' && r.detalle === 'descartado') return 'Falta preparar la Sheet para descartar: hay que volver a ejecutar crearEstructuraObras() en Apps Script.';
   if (r.motivo === 'falta_estructura' && r.detalle === 'DF fotos') return 'Falta la pestaña «DF fotos» en la Sheet: hay que volver a ejecutar crearEstructuraObras() en Apps Script.';
@@ -3353,6 +3363,7 @@ function pintarDF() {
   if (DF_ABIERTA && !lista.some(p => p.id === DF_ABIERTA && dfDesplegable(p))) DF_ABIERTA = null;
   const sugerencias = puede('marcar_df') ? `<datalist id="df-resps-l">${sugerenciasResponsableDF().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : '';
   $('df-cont').innerHTML = ok + sugerencias + (FILTRO_DF.obra ? [FILTRO_DF.obra] : obras).map(o => bloqueDF(o, lista.filter(p => p.obra === o), conFiltro)).join('');
+  pintarFotos('dfl');
   if (DF_FOCO && DF_ABIERTA) {
     DF_FOCO = false;
     const f = $('df-cont').querySelector(`.df-tarjeta.abierta input:not([type="checkbox"]), .df-tarjeta.abierta textarea`);
@@ -3377,9 +3388,9 @@ function pintarFlujoDF() {
     <li><strong>Claude la prepara.</strong> Oficina técnica abre una conversación nueva en el proyecto «Automatización de procesos» de Claude, adjunta el Word y ${ot ? 'escribe esta frase' : 'pide que la importe'}. Claude devuelve el archivo acta-NN.json, con las fotos dentro, y explica los avisos.${claude}</li>
     <li><strong>Se importa.</strong> «Importar acta» → elegir el .json → revisar la vista previa y los avisos → elegir el Word en «Archivo del acta» (y, si PM2 manda el anexo de fotos aparte, su Word en «Anexo fotográfico») → «Importar». Las actas van en orden: no se puede importar una anterior a la última. Si algo sale mal, se deshace desde Historial.</li>
     <li><strong>Qué cambia.</strong> Cada punto se reconoce por obra, apartado y código, y se queda el texto del acta más nueva. Lo que PM2 da por ejecutado pasa a «Listo»; lo que cierra sin haber podido comprobarlo («Cerrado») también, con el aviso naranja «Cerrado por la DF sin comprobar». Las fotos van con su punto; las que no cita ninguno están en «Actas», como «Otras fotos de la visita».</li>
-    <li><strong>Seguimiento y tareas.</strong> Oficina técnica y jefe de obra ponen responsable, plazo y urgente, y marcan lo ejecutado con su fecha: desplegando la tarjeta o en su ficha (pulsando el código). Solo oficina técnica descarta lo que no se va a hacer. Jefe de obra, encargado y estudio pueden comentar.</li>
+    <li><strong>Seguimiento y tareas.</strong> Oficina técnica y jefe de obra ponen responsable, plazo y urgente, y marcan lo ejecutado con su fecha y, si quieren, fotos de cómo ha quedado: desplegando la tarjeta o en su ficha (pulsando el código). Las fotos salen en la ficha y en la tarjeta («Foto de la ejecución»); oficina técnica puede quitarlas. Solo oficina técnica descarta lo que no se va a hacer. Jefe de obra, encargado y estudio pueden comentar.</li>
     <li><strong>La DF lo confirma.</strong> En el acta siguiente, lo ejecutado sale «Confirmado por la DF»; si PM2 no lo da por ejecutado, se avisa en rojo. Lo pendiente que viene de un acta anterior también se marca en rojo.</li>
-    <li><strong>Estado para el estudio.</strong> Cuando hace falta, oficina técnica pulsa «Enviar estado al estudio»: le llega por email, desde arquitectura@, un archivo CSV con cada punto de seguimiento y cada tarea de las obras elegidas y su estado en la herramienta: sin ejecutar, en ejecución (con responsable o plazo), ejecutado (marcado aquí) o descartado.</li>
+    <li><strong>Estado para el estudio.</strong> Cuando hace falta, oficina técnica pulsa «Enviar estado al estudio»: le llega por email, desde arquitectura@, un archivo CSV con cada punto de seguimiento y cada tarea de las obras elegidas y su estado en la herramienta: sin ejecutar, en ejecución (con responsable o plazo), ejecutado (marcado aquí) o descartado. Las fotos de lo ejecutado que aún no se le han mandado van en el mismo correo, en un ZIP (cada foto, una sola vez).</li>
     <li><strong>NotebookLM.</strong> Después de importar, oficina técnica pulsa «Actualizar BD Decisiones DF»: reescribe el documento de Drive que usa NotebookLM, que lo sincroniza solo, sin avisar.</li>
   </ol>`;
 }
@@ -3512,6 +3523,7 @@ function tarjetaDF(p) {
 function lineaDF(p) {
   const editar = puede('marcar_df'), descartar = puede('editar_df'), comentar = puede('comentar_df');
   const id = esc(p.id);
+  if (editar && FOTOS_DFL_ID !== p.id) { limpiarFotos('dfl'); FOTOS_DFL_ID = p.id; }   // otra tarjeta: sin las fotos de la anterior
   return `<form class="df-linea" data-form="df-linea" data-id="${id}" novalidate>
     ${editar ? `<div class="dos-campos">
       <div class="campo"><label class="etq" for="dfl-resp-${id}">Responsable</label><input class="ctrl" id="dfl-resp-${id}" data-k="responsable" list="df-resps-l" autocomplete="off" value="${esc(p.responsable)}"></div>
@@ -3519,6 +3531,7 @@ function lineaDF(p) {
     </div>
     <label class="chk"><input type="checkbox" data-k="urgente"${verdadero(p.urgente) ? ' checked' : ''}> Urgente</label>` : ''}
     ${comentar ? `<div class="campo"><label class="etq" for="dfl-com-${id}">Comentario${editar ? ' (opcional)' : ''}</label><textarea class="ctrl" id="dfl-com-${id}" data-k="comentario" rows="2"></textarea></div>` : ''}
+    ${editar ? campoFotosEjecDF('dfl') : ''}
     <div class="error" role="alert"></div>
     <div class="df-l-botones">
       ${editar ? `<span class="df-l-ejec"><label class="oculto-visual" for="dfl-fecha-${id}">Ejecutado el</label><input class="ctrl" type="date" id="dfl-fecha-${id}" data-k="fecha" max="${D.hoy}" value="${D.hoy}"><button type="button" class="btn-peq" data-accion="df-l-ejecutado" data-id="${id}">Marcar ejecutado</button></span>
@@ -3527,6 +3540,35 @@ function lineaDF(p) {
     </div>
   </form>`;
 }
+
+// Fotos de lo ejecutado (15/12/2026): se eligen al marcar ejecutado y se suben al pulsar «Marcar ejecutado»
+function campoFotosEjecDF(dest) {
+  return `<div class="campo df-fotos-ejec"><span class="etq">Fotos de lo ejecutado (opcional)</span>
+    <div class="botones-foto"><button type="button" class="btn-foto" data-accion="df-foto-ejec" data-dest="${dest}" data-origen="camara">${ICONO_CAMARA}Hacer foto</button><button type="button" class="btn-foto" data-accion="df-foto-ejec" data-dest="${dest}" data-origen="galeria">${ICONO_GALERIA}Galería</button></div>
+    <div class="fotos" id="fotos-${dest}"></div></div>`;
+}
+function elegirFotoEjecDF(el) {
+  const dest = el.dataset.dest;
+  if (FOTOS[dest].length >= MAX_FOTOS_EJEC_DF) { alert('Como mucho ' + MAX_FOTOS_EJEC_DF + ' fotos.'); return; }
+  fotoDestino = dest;
+  $(el.dataset.origen === 'camara' ? 'input-camara' : 'input-galeria').click();
+}
+// Sube a Drive (reducidas) las que falten; las ya subidas no se repiten si hay que volver a intentarlo
+async function subirFotosEjecDF(dest, p, btn) {
+  const lista = FOTOS[dest];
+  for (let i = 0; i < lista.length; i++) {
+    if (lista[i].subida) continue;
+    btn.textContent = `Subiendo foto ${i + 1} de ${lista.length}…`;
+    let base64;
+    try { base64 = await reducirFoto(lista[i].file); } catch (e) { return { ok: false, motivo: 'foto_ilegible', detalle: lista[i].file.name || 'foto' }; }
+    const r = await conReintentosDF(() => api('df_subir_foto', { nombre: p.obra + ' ' + (p.codigo || p.id) + ' ejecutado ' + (lista[i].file.name || 'foto'), mime: 'image/jpeg', base64 }), 3);
+    if (!r.ok) return r;
+    lista[i].subida = r.url;
+  }
+  btn.textContent = 'Guardando…';
+  return { ok: true, urls: lista.map(f => f.subida) };
+}
+const textoFotosEjecDF = (n) => (n ? ' con ' + plural(n, 'foto', 'fotos') : '');
 
 // Lo que cambia en la tarjeta desplegada: { cambios (responsable, plazo, urgente), texto del comentario }
 function datosLineaDF(form, p) {
@@ -3601,14 +3643,18 @@ async function ejecutadoLineaDF(btn) {
   if (!fecha) { err.textContent = 'Pon el día en que se ejecutó.'; return; }
   if (fecha > D.hoy) { err.textContent = MENSAJES.fecha_futura; return; }
   const d = datosLineaDF(form, p);
+  const n = FOTOS.dfl.length;
   const r = await enviando(btn, 'Guardando…', async () => {
+    const f = await subirFotosEjecDF('dfl', p, btn);   // primero las fotos: si fallan, no se ha guardado nada
+    if (!f.ok) return f;
     const g = await guardarCambiosLineaDF(p, d);
     if (!g.ok) return g;
-    return api('df_marcar', { ids: [p.id], ejecutado: true, fecha });
+    return api('df_marcar', Object.assign({ ids: [p.id], ejecutado: true, fecha }, f.urls.length ? { fotos: f.urls } : {}));
   });
   if (!r.ok) { err.textContent = textoErrorDF(r); return; }
+  limpiarFotos('dfl');
   DF_ABIERTA = null;
-  await trasDF(`${p.obra} · ${p.codigo || p.id} ejecutado el ${fechaDMA(fecha)}: pasa a «Listo».`);
+  await trasDF(`${p.obra} · ${p.codigo || p.id} ejecutado el ${fechaDMA(fecha)}${textoFotosEjecDF(n)}: pasa a «Listo».`);
 }
 
 // ── Ficha de un punto (ventana) ──
@@ -3666,6 +3712,7 @@ function htmlPuntoDF(p) {
         ? `<div class="botones"><button type="button" class="btn-sec" data-accion="df-reabrir" data-id="${esc(p.id)}">Quitar «ejecutado»</button></div>`
         : `<form id="f-df-ejec" class="form-linea" novalidate>
             <div class="campo"><label class="etq" for="df-e-fecha">Ejecutado el</label><input class="ctrl" type="date" id="df-e-fecha" max="${D.hoy}" value="${D.hoy}"></div>
+            ${campoFotosEjecDF('dfe')}
             <div class="error" id="df-e-error" role="alert"></div>
             <div class="botones"><button type="submit" class="btn-negro" id="df-e-guardar">Marcar ejecutado</button></div>
           </form>` + (editar ? `
@@ -3706,6 +3753,7 @@ function abrirPuntoDF(id) {
   const p = dfPorId(id);
   if (!p) return;
   DF_PUNTO = id;
+  limpiarFotos('dfe');
   abrirDlg(htmlPuntoDF(p));
   cargarHistDF(id);
 }
@@ -3717,6 +3765,7 @@ function repintarPuntoDF() {
   const abierto = $('dlg-caja').querySelector('details[open]') !== null;
   $('dlg-caja').innerHTML = htmlPuntoDF(p);
   if (abierto) $('dlg-caja').querySelector('details').open = true;
+  pintarFotos('dfe');
   cargarHistDF(DF_PUNTO);
   enviarAltura();
 }
@@ -3765,8 +3814,17 @@ async function marcarDF(ejecutado, btn) {
     if (!datos.fecha) { err.textContent = 'Pon el día en que se ejecutó.'; return; }
     if (datos.fecha > D.hoy) { err.textContent = MENSAJES.fecha_futura; return; }
   } else if (!confirm(`¿Quitar la marca de ejecutado de ${p.codigo || p.id}? Vuelve a pendiente.`)) return;
-  const r = await enviando(btn, 'Guardando…', () => api('df_marcar', datos));
-  if (!r.ok) { if (ejecutado) $('df-e-error').textContent = textoErrorDF(r); else alert(textoErrorDF(r)); return; }
+  const n = ejecutado ? FOTOS.dfe.length : 0;
+  const r = await enviando(btn, 'Guardando…', async () => {
+    if (n) {
+      const f = await subirFotosEjecDF('dfe', p, btn);
+      if (!f.ok) return f;
+      datos.fotos = f.urls;
+    }
+    return api('df_marcar', datos);
+  });
+  if (!r.ok) { if (ejecutado) { const e = $('df-e-error'); if (e) e.textContent = textoErrorDF(r); else alert(textoErrorDF(r)); } else alert(textoErrorDF(r)); return; }
+  if (n) limpiarFotos('dfe');
   await trasDF();
 }
 
@@ -4144,12 +4202,29 @@ const puntosEstudioDF = (obras) => dfPuntos().filter(p => dfMarcable(p) && obras
 const cuentaEstudioDF = (ps) => ESTADOS_ESTUDIO.map(k => ps.filter(p => estadoEstudioDF(p) === k).length);
 const hoyDF = () => (D && D.hoy) || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 const nombreCsvEstudioDF = () => 'Estado seguimiento y tareas DF - ' + fechaDMA(hoyDF()).replace(/\//g, '-') + '.csv';
-const CABECERA_CSV_ESTUDIO = ['Obra', 'Apartado', 'Código', 'Punto', 'Ubicación', 'Estado'];
+const CABECERA_CSV_ESTUDIO = ['Obra', 'Apartado', 'Código', 'Punto', 'Ubicación', 'Estado', 'Fotos'];
+// Fotos de lo ejecutado para el estudio (15/12/2026): van en un ZIP con el correo, solo las que aún no se le han mandado
+// (columna enviada_estudio de «DF fotos» vacía) y de puntos que están «Ejecutado». La columna Fotos del CSV dice cuáles
+// son de cada punto. Sin la columna enviada_estudio en la Sheet, se envía sin fotos (igual que el Worker, fotosEstudioDF_)
+const conColumnaEnviadaDF = () => { const t = dfFotosTodas(); return t.length > 0 && 'enviada_estudio' in t[0]; };
+const nombreFotoEstudioDF = (p, f) => (p.obra + ' ' + (p.codigo || p.id) + ' ' + f.id).replace(/[\\/:*?"<>|]/g, '-') + '.jpg';
+function fotosEstudioDF(obras, todas) {
+  const ps = puntosEstudioDF(obras);
+  const pos = new Map(ps.map((p, i) => [p.id, i]));
+  return dfFotosTodas().filter(f => f.origen === 'ejecucion' && (todas || !String(f.enviada_estudio || '').trim()))
+    .map(f => ({ f, p: ps[pos.get(puntosDeFotoDF(f)[0])] }))
+    .filter(x => x.p && estadoEstudioDF(x.p) === 'Ejecutado')
+    .sort((a, b) => pos.get(a.p.id) - pos.get(b.p.id) || String(a.f.id).localeCompare(String(b.f.id)))
+    .map(x => Object.assign(x, { nombre: nombreFotoEstudioDF(x.p, x.f) }));
+}
+const fotosAEnviarDF = (obras) => (conColumnaEnviadaDF() ? fotosEstudioDF(obras) : []);
 
 // CSV para Excel en español y para una IA: UTF-8 con BOM, separado por punto y coma, una fila por punto
 function csvEstudioDF(obras) {
   const campo = (v) => { const t = String(v ?? '').replace(/\r\n?/g, '\n').trim(); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-  const filas = puntosEstudioDF(obras).map(p => [p.obra, p.apartado, p.codigo, p.texto, p.ubicacion, estadoEstudioDF(p)]);
+  const fotos = fotosAEnviarDF(obras);
+  const filas = puntosEstudioDF(obras).map(p => [p.obra, p.apartado, p.codigo, p.texto, p.ubicacion, estadoEstudioDF(p),
+    fotos.filter(x => x.p.id === p.id).map(x => x.nombre).join(', ')]);
   return '﻿' + [CABECERA_CSV_ESTUDIO].concat(filas).map(f => f.map(campo).join(';')).join('\r\n') + '\r\n';
 }
 function base64Utf8(texto) {
@@ -4175,7 +4250,19 @@ function resumenEstudioDF() {
     elegidas.map(o => fila(o, ps.filter(p => p.obra === o))).join('') + (elegidas.length > 1 ? fila('Total', ps, 'total') : '') + '</tbody></table>' +
     (soloDF.length ? `<details class="aviso naranja df-est-df"><summary>${soloDF.length === 1 ? '1 punto lo da por cerrado la DF, pero aquí no está marcado como ejecutado: va'
       : soloDF.length + ' puntos los da por cerrados la DF, pero aquí no están marcados como ejecutados: van'} con el estado de la herramienta <span class="meta">(ver ${soloDF.length === 1 ? 'cuál' : 'cuáles'})</span></summary>
-      <ul class="df-lista">${soloDF.map(p => `<li>${esc(p.obra)} · ${esc(p.codigo || p.apartado)} · ${esc(estadoEstudioDF(p).toLowerCase())}</li>`).join('')}</ul></details>` : '');
+      <ul class="df-lista">${soloDF.map(p => `<li>${esc(p.obra)} · ${esc(p.codigo || p.apartado)} · ${esc(estadoEstudioDF(p).toLowerCase())}</li>`).join('')}</ul></details>` : '') +
+    lineaFotosEstudioDF(elegidas);
+}
+function lineaFotosEstudioDF(elegidas) {
+  const todas = fotosEstudioDF(elegidas, true);
+  if (!conColumnaEnviadaDF()) {
+    return todas.length ? `<p class="aviso naranja df-est-fotos">Las fotos de lo ejecutado no se pueden enviar: falta la columna «enviada_estudio» en la pestaña «DF fotos» de la Sheet (escríbela al final de la fila 1). Se envía solo el CSV.</p>` : '';
+  }
+  const nuevas = fotosAEnviarDF(elegidas);
+  const ya = todas.length - nuevas.length;
+  if (!nuevas.length) return `<p class="meta df-est-fotos">Sin fotos de lo ejecutado nuevas${ya ? ` (${plural(ya, 'ya se envió', 'ya se enviaron')} antes)` : ''}.</p>`;
+  const puntos = new Set(nuevas.map(x => x.p.id)).size;
+  return `<p class="df-est-fotos"><strong>${plural(nuevas.length, 'foto', 'fotos')} de lo ejecutado</strong> (${plural(puntos, 'punto', 'puntos')}) ${nuevas.length === 1 ? 'va' : 'van'} en un ZIP adjunto${ya ? `; ${ya === 1 ? 'la que ya se envió antes no se repite' : `las ${ya} que ya se enviaron antes no se repiten`}` : ''}.</p>`;
 }
 
 // El enlace de descarga lleva el mismo archivo que se envía (se rehace al cambiar las obras)
@@ -4208,7 +4295,7 @@ function pintarEstudioDF() {
       <span>${esc([c.persona, c.empresa].filter(Boolean).join(' · ') || c.email)}<span class="meta">${esc(String(c.email).trim())}</span></span></label>`).join('')}</fieldset>
     <fieldset class="df-est-grupo"><legend>Obras</legend><div class="df-est-obras">${obras.map(o => `<label class="chk"><input type="checkbox" name="obra" value="${esc(o)}"${E.obras.has(o) ? ' checked' : ''}> ${esc(o)}</label>`).join('')}</div></fieldset>
     <div class="df-est-resumen" id="df-est-resumen">${resumenEstudioDF()}</div>
-    <p class="ayuda">Estados de la herramienta, no los de la DF. Ejecutado: marcado como ejecutado aquí. En ejecución: con responsable o plazo. Descartado: no se va a ejecutar. Sin ejecutar: el resto.</p>
+    <p class="ayuda">Estados de la herramienta, no los de la DF. Ejecutado: marcado como ejecutado aquí. En ejecución: con responsable o plazo. Descartado: no se va a ejecutar. Sin ejecutar: el resto. Las fotos que se adjuntan al marcar algo como ejecutado van una sola vez, en un ZIP; la columna «Fotos» del CSV dice cuáles son de cada punto.</p>
     ${E.error ? `<div class="error" role="alert">${esc(E.error)}</div>` : ''}
     <div class="botones"><button type="button" class="btn-sec" data-accion="dlg-cerrar">Cancelar</button>
       <a class="btn-sec df-est-bajar" id="df-est-descargar" download="${esc(nombreCsvEstudioDF())}">Descargar el archivo</a>
@@ -4240,13 +4327,19 @@ async function enviarEstudioDF() {
   leerEstudioDF();
   const para = Array.from(E.para), obras = obrasEstudioDF().filter(o => E.obras.has(o));
   if (!para.length || !obras.length) return;
-  const r = await enviando(f.querySelector('[type="submit"]'), 'Enviando…', () =>
-    api('df_enviar_estado', { para, obras, csv: base64Utf8(csvEstudioDF(obras)), nombre: nombreCsvEstudioDF() }));
+  const fotos = fotosAEnviarDF(obras).map(x => ({ id: x.f.id, nombre: x.nombre }));
+  const r = await enviando(f.querySelector('[type="submit"]'), fotos.length ? 'Enviando (con ' + plural(fotos.length, 'foto', 'fotos') + ')…' : 'Enviando…', () =>
+    api('df_enviar_estado', { para, obras, csv: base64Utf8(csvEstudioDF(obras)), nombre: nombreCsvEstudioDF(), fotos }));
   if (!DF_EST) return;   // se cerró mientras tanto
-  if (!r.ok) { E.error = textoErrorDF(r); pintarEstudioDF(); return; }
+  if (!r.ok) {
+    // Alguien ha añadido o enviado fotos mientras tanto: se recarga y se ve otra vez lo que se va a enviar
+    if (r.motivo === 'fotos_cambiadas') { try { await cargarDatos(); } catch (e) { /* se queda el aviso */ } if (!DF_EST) return; }
+    E.error = textoErrorDF(r); pintarEstudioDF(); return;
+  }
   cerrarDlg();
-  OK = `Estado de seguimiento y tareas enviado al estudio (${r.enviados.join(', ')}): ${plural(r.n, 'punto', 'puntos')} de ${obras.join(', ')}.`;
-  pintarDF();
+  OK = `Estado de seguimiento y tareas enviado al estudio (${r.enviados.join(', ')}): ${plural(r.n, 'punto', 'puntos')} de ${obras.join(', ')}` +
+    (r.fotos ? `, con ${plural(r.fotos, 'foto', 'fotos')} de lo ejecutado en ZIP${r.correos > 1 ? ` (en ${r.correos} correos)` : ''}` : '') + '.';
+  await trasDF();
 }
 
 // ── Actas importadas ──
@@ -6687,6 +6780,7 @@ const ACCIONES = {
   'df-pdf': (el) => { DF_PDF_ACTA = el.dataset.id; DF_ARCHIVO_ANEXO = el.dataset.tipo === 'anexo'; $('input-df-pdf').value = ''; $('input-df-pdf').click(); },
   'df-reabrir': (el) => marcarDF(false, el),
   'df-l-ejecutado': (el) => ejecutadoLineaDF(el),
+  'df-foto-ejec': (el) => elegirFotoEjecDF(el),
   'df-l-descartar': (el) => descartarLineaDF(el),
   'df-descartar': (el) => descartarDF(true, el),
   'df-recuperar': (el) => descartarDF(false, el),
