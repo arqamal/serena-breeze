@@ -92,12 +92,9 @@
   .columna h2 .num { font-size: 22px; }
   .lista { display: flex; flex-direction: column; gap: 10px; }
   .vacio { padding: 16px; border: 1px dashed var(--border); font-size: 13px; color: var(--slate); line-height: 1.5; }
-  /* Tareas: «Pendientes | Hechas» arriba de la columna, como en Dirección facultativa */
+  /* Arriba de cada columna, como en Dirección facultativa: «Pendientes | Hechas» y «Vigentes | Archivadas» */
   .p-seg { margin-bottom: 2px; }
   .p-seg button { min-height: 38px; padding: 6px 8px; font-size: 12px; letter-spacing: 1.2px; }
-  details.cerradas { margin-top: 6px; }
-  details.cerradas > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); }
-  details.cerradas > .lista { margin-top: 4px; }
   @media (max-width: 899px) {
     .vista-movil { display: flex; }
     .columnas { grid-template-columns: minmax(0, 1fr); }
@@ -424,7 +421,6 @@ let COL = 'Tarea';                              // columna a la vista en el móv
 let TIPO_NUEVA = 'Tarea';
 let ABIERTA = null;                             // tarjeta desplegada
 const DESL = {};                                // foto a la vista en el deslizante de cada tarjeta
-const CERRADAS_ABIERTAS = new Set();            // «Hechas» / «Archivadas» desplegadas
 const FOTOS_NUEVA = [];                         // { file, url (vista previa), subida (url de Drive) }
 let FOTO_DESTINO = null;                        // 'nueva' o el id de la tarea a la que se añaden
 let VISTA = leerLocal(CLAVE_VISTA) === 'cal' ? 'cal' : 'lista';
@@ -432,7 +428,9 @@ let CAL_MES = '';                               // mes a la vista en el calendar
 let CAL_DIA = '';                               // día elegido en el calendario del móvil
 let ARRASTRE = null;                            // tarea que se está arrastrando a otro día
 let CARGADO = false;
-let VER_TAREAS = 'pendientes';                  // columna de tareas: 'pendientes' o 'hechas'
+// Qué se ve en cada columna: lo abierto (pendientes / vigentes) o lo cerrado (hechas / archivadas)
+const VER = { Tarea: 'abiertas', Nota: 'abiertas' };
+const NOMBRES_VER = { Tarea: ['Pendientes', 'Hechas'], Nota: ['Vigentes', 'Archivadas'] };
 let HIST = null;                                // lo que devuelve «historial» (o { error })
 const HIST_ERROR = {};                          // lote → por qué no se ha podido deshacer
 
@@ -844,24 +842,16 @@ function pintarColumna(tipo) {
   $('n-col-' + tipo).textContent = vivas.length ? ' ' + vivas.length : '';
   const dondeObra = FILTRO === TODAS ? '' : ' en ' + FILTRO;
   const coincide = q ? 'Nada coincide con «' + esc(BUSCAR.trim()) + '»' + esc(dondeObra) + '.' : '';
-  if (tipo === 'Tarea') {
-    // Como en Dirección facultativa: «Pendientes | Hechas» arriba y la lista de lo elegido
-    const hechas = VER_TAREAS === 'hechas';
-    const lista = hechas ? cerradas : vivas;
-    $('num-Tarea').textContent = lista.length;
-    const seg = `<div class="seg p-seg" role="group" aria-label="Tareas">` +
-      [['pendientes', 'Pendientes', vivas], ['hechas', 'Hechas', cerradas]].map(([k, txt, l]) =>
-        `<button type="button" data-ver-tareas="${k}" aria-pressed="${VER_TAREAS === k}">${txt}&nbsp;<span class="n">${l.length}</span></button>`).join('') + '</div>';
-    const vacioT = coincide || (hechas ? 'Ninguna hecha todavía' : 'Nada pendiente') + esc(dondeObra) + '.';
-    $('lista-Tarea').innerHTML = seg + `<div class="lista">${lista.length ? lista.map(tarjeta).join('') : `<div class="vacio">${vacioT}</div>`}</div>`;
-    return;
-  }
-  $('num-' + tipo).textContent = vivas.length;
-  const vacio = coincide || 'Nada apuntado' + esc(dondeObra) + '.';
-  const nombreCerradas = 'Archivadas';
-  $('lista-' + tipo).innerHTML =
-    `<div class="lista">${vivas.length ? vivas.map(tarjeta).join('') : `<div class="vacio">${vacio}</div>`}</div>` +
-    (cerradas.length ? `<details class="cerradas" data-cerradas="${tipo}"${CERRADAS_ABIERTAS.has(tipo) ? ' open' : ''}><summary>${nombreCerradas} · ${cerradas.length}</summary><div class="lista">${CERRADAS_ABIERTAS.has(tipo) ? cerradas.map(tarjeta).join('') : ''}</div></details>` : '');
+  // Como en Dirección facultativa: arriba «Pendientes | Hechas» (tareas) o «Vigentes | Archivadas» (a tener en cuenta)
+  // y debajo la lista de lo elegido
+  const cerr = VER[tipo] === 'cerradas';
+  const lista = cerr ? cerradas : vivas;
+  $('num-' + tipo).textContent = lista.length;
+  const seg = `<div class="seg p-seg" role="group" aria-label="${tipo === 'Tarea' ? 'Tareas' : 'A tener en cuenta'}">` +
+    [['abiertas', NOMBRES_VER[tipo][0], vivas], ['cerradas', NOMBRES_VER[tipo][1], cerradas]].map(([k, txt, l]) =>
+      `<button type="button" data-ver="${tipo}" data-valor="${k}" aria-pressed="${VER[tipo] === k}">${txt}&nbsp;<span class="n">${l.length}</span></button>`).join('') + '</div>';
+  const vacio = coincide || (tipo === 'Tarea' ? (cerr ? 'Ninguna hecha todavía' : 'Nada pendiente') : (cerr ? 'Nada archivado todavía' : 'Nada apuntado')) + esc(dondeObra) + '.';
+  $('lista-' + tipo).innerHTML = seg + `<div class="lista">${lista.length ? lista.map(tarjeta).join('') : `<div class="vacio">${vacio}</div>`}</div>`;
 }
 
 function tarjeta(t) {
@@ -873,7 +863,9 @@ function tarjeta(t) {
   const pie = t.cerrada ? (esTarea ? 'Hecha el ' : 'Archivada el ') + fechaDM(t.fecha_cierre) : 'Apuntada el ' + fechaDM(t.creado);
   return `<article class="tj${esTarea ? ' es-tarea' : ''}${abierta ? ' abierta' : ''}${t.cerrada ? ' cerrada' : ''}${pl && pl.vencida ? ' vencida' : ''}" data-id="${id}">
     <div class="tj-cab">
-      ${esTarea ? `<label class="tj-chk"><input type="checkbox" data-hecha="${id}"${t.cerrada ? ' checked' : ''} aria-label="${t.cerrada ? 'Hecha. Desmarcar para volver a pendientes' : 'Marcar como hecha'}"></label>` : ''}
+      <label class="tj-chk" title="${esTarea ? (t.cerrada ? 'Hecha' : 'Marcar como hecha') : (t.cerrada ? 'Archivada' : 'Archivar: ya no es útil')}"><input type="checkbox" data-hecha="${id}"${t.cerrada ? ' checked' : ''} aria-label="${esTarea
+        ? (t.cerrada ? 'Hecha. Desmarcar para volver a pendientes' : 'Marcar como hecha')
+        : (t.cerrada ? 'Archivada. Desmarcar para volver a vigentes' : 'Archivar: ya no es útil')}"></label>
       ${FILTRO === TODAS ? `<span class="marca obra">${esc(t.obra)}</span>` : ''}
       ${pl ? `<span class="etiqueta ${pl.clase}">${esc(pl.texto)}</span>` : ''}
       ${fotos.length ? `<span class="marca" title="${plural(fotos.length, 'foto', 'fotos')}">${ICONO_CAMARA}${fotos.length}</span>` : ''}
@@ -905,7 +897,6 @@ function cuerpoAbierto(t, fotos) {
       <div class="error" role="alert"></div>
       <div class="tj-botones">
         <button type="button" class="btn-texto" data-accion="mover" data-id="${id}">${esTarea ? 'Pasar a «A tener en cuenta»' : 'Pasar a pendientes'}</button>
-        ${esTarea ? '' : `<button type="button" class="btn-texto" data-accion="archivar" data-id="${id}">${t.cerrada ? 'Recuperar' : 'Archivar'}</button>`}
         <button type="button" class="btn-texto rojo" data-accion="borrar" data-id="${id}">Borrar</button>
         <button type="submit" class="btn-peq negro">Guardar</button>
       </div>
@@ -1129,8 +1120,6 @@ async function accionTarjeta(accion, id, el) {
   let r;
   if (accion === 'mover') {
     r = await api('editar', { id, cambios: { tipo: t.tipo === 'Tarea' ? 'Nota' : 'Tarea' } });
-  } else if (accion === 'archivar') {
-    r = await api('cerrar', { id, cerrada: !t.cerrada });
   } else if (accion === 'borrar') {
     if (!confirm('¿Borrar esto?' + (t.texto ? '\n\n«' + t.texto.slice(0, 120) + (t.texto.length > 120 ? '…' : '') + '»' : '') + '\n\nSe puede deshacer justo después.')) return;
     r = await api('borrar', { id });
@@ -1181,20 +1170,12 @@ $('app').addEventListener('click', async (e) => {
     pintar();
     return;
   }
-  const ver = e.target.closest('[data-ver-tareas]');
-  if (ver) { VER_TAREAS = ver.dataset.verTareas; ABIERTA = null; pintar(); return; }
+  const ver = e.target.closest('[data-ver]');
+  if (ver) { VER[ver.dataset.ver] = ver.dataset.valor; ABIERTA = null; pintar(); return; }
   const col = e.target.closest('[data-col]');
   if (col) { COL = col.dataset.col; pintar(); return; }
   const tipo = e.target.closest('#n-tipo [data-tipo]');
   if (tipo) { ponerTipoNueva(tipo.dataset.tipo); $('n-texto').focus(); return; }
-  const det = e.target.closest('details.cerradas > summary');
-  if (det) {
-    e.preventDefault();
-    const tipoC = det.parentElement.dataset.cerradas;
-    if (CERRADAS_ABIERTAS.has(tipoC)) CERRADAS_ABIERTAS.delete(tipoC); else CERRADAS_ABIERTAS.add(tipoC);
-    pintar();
-    return;
-  }
   const btn = e.target.closest('[data-accion]');
   if (btn) {
     const a = btn.dataset.accion;
