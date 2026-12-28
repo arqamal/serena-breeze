@@ -265,6 +265,7 @@
   .vsearch-info.visible { display: block; }
   .vsearch-info.found { border-left-color: #2d7a2d; color: #2d7a2d; background: #f0faf0; }
   .vsearch-info.new { border-left-color: var(--mid); }
+  .vsearch-info.error { border-left-color: #b00020; color: #b00020; background: #fdf1f2; }
   .vsearch-check { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--border); background: var(--off-white); cursor: pointer; }
   .vsearch-check input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--black); }
   .vsearch-check-label { font-family: 'Roboto', sans-serif; font-size: 12px; color: var(--text); cursor: pointer; user-select: none; }
@@ -431,6 +432,20 @@ function cerrarSesion() {
   location.reload();
 }
 
+// ─── TEXTOS SEGUROS ──────────────────────────────────────────────────
+// Make monta parte de los datos pegando los textos entre comillas: una comilla doble,
+// una barra invertida o un salto de línea dentro de un texto lo rompen y la vivienda
+// deja de poder abrirse. Se cambian aquí, al enviar y al leer.
+function limpiarTexto(t) {
+  return String(t).replace(/"/g, '”').replace(/\\/g, '/').replace(/[\u0000-\u001f\u007f]+/g, ' ');
+}
+function limpiarTextos(x) { // lo mismo en todos los textos de una lista u objeto
+  if (typeof x === 'string') return limpiarTexto(x);
+  if (Array.isArray(x)) return x.map(limpiarTextos);
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, limpiarTextos(v)]));
+  return x;
+}
+
 // ─── VIVIENDA SEARCH SCREEN ──────────────────────────────────────────
 function togglePostEntrega() {
   const cb = document.getElementById('vs-post');
@@ -466,11 +481,20 @@ function vsUpdateApts() {
   const sel   = document.getElementById('vs-unit');
   const info  = document.getElementById('vs-info');
   info.className = 'vsearch-info';
+  vsFallo = false; vsTextoBoton();
   if (!promo) { sel.innerHTML = '<option value="">Seleccione primero la promoción…</option>'; sel.disabled = true; return; }
   sel.disabled = false;
   sel.innerHTML = '<option value="">Seleccione vivienda…</option>' +
     VIVIENDAS[promo].map(v => `<option value="${v}">${v}</option>`).join('');
   sel.onchange = () => vsCheckVivienda();
+}
+
+function vsTextoBoton() {
+  const btn = document.getElementById('vs-btn');
+  if (!btn) return;
+  btn.textContent = vsFallo
+    ? (LANG === 'es' ? 'Reintentar ↻' : 'Try again ↻')
+    : (LANG === 'es' ? 'Continuar →' : 'Continue →');
 }
 
 async function vsCheckVivienda() {
@@ -481,6 +505,7 @@ async function vsCheckVivienda() {
 
   const mySeq = ++vsCheckSeq; // marca esta petición como la más reciente
   vsChecking = true;
+  vsFallo = false; vsTextoBoton();
   if (btn) btn.disabled = true;
   const codigo = raw.includes('—') ? raw.split('—')[0].trim() : raw;
 
@@ -493,7 +518,10 @@ async function vsCheckVivienda() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ vivienda: codigo, post_entrega: POST_ENTREGA ? 'TRUE' : 'FALSE', modo: CONTRATO ? 'contrato' : '' })
     });
-    const data = await res.json();
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    // Un salto de línea escrito a mano en la Sheet llega tal cual y JSON.parse lo rechaza: se cambia por un espacio
+    const data = limpiarTextos(JSON.parse((await res.text()).replace(/[\u0000-\u001f]+/g, ' ')));
+    if (!Array.isArray(data) && !Array.isArray(data.extras)) throw new Error('Respuesta sin extras');
     if (mySeq !== vsCheckSeq) return; // llegó tarde — ya hay una petición más nueva en marcha, se descarta
     const extras = Array.isArray(data) ? data : (data.extras || []);
     const found  = extras.filter(e => (e.qty || 0) > 0).length;
@@ -514,10 +542,12 @@ async function vsCheckVivienda() {
     }
   } catch(e) {
     if (mySeq !== vsCheckSeq) return; // idem si falla tarde y ya hay otra en marcha
-    info.className = 'vsearch-info visible new';
+    console.error('Error al leer lo guardado:', e);
+    vsFallo = true; vsTextoBoton();
+    info.className = 'vsearch-info visible error';
     info.textContent = LANG === 'es'
-      ? 'No se pudo conectar. Se iniciará una selección nueva.'
-      : 'Could not connect. Starting a new selection.';
+      ? `No se han podido leer los extras guardados de ${codigo}. No se puede continuar, porque al enviar se perdería el presupuesto anterior. Pulse Reintentar. Si vuelve a fallar, avise a arquitectura@amalconsult.com.`
+      : `The saved extras for ${codigo} could not be read. You cannot continue, because sending would delete the previous quote. Press Try again. If it fails again, contact arquitectura@amalconsult.com.`;
     document.getElementById('vs-btn')._cachedExtras = [];
     document.getElementById('vs-btn')._cachedEspeciales = [];
   } finally {
@@ -536,6 +566,7 @@ function vsConfirm() {
     alert(LANG === 'es' ? 'Seleccione promoción y vivienda.' : 'Please select development and property.');
     return;
   }
+  if (vsFallo) { vsCheckVivienda(); return; } // el botón dice «Reintentar»
   const codigo = raw.includes('—') ? raw.split('—')[0].trim() : raw;
   SESSION_CODIGO = codigo;
   SESSION_PROMO  = promo;
@@ -868,6 +899,7 @@ const OFICIOS = ["ALBA\u00d1ILERIA", "Carpinteria MADERA", "Carpinteria METALICA
 
 let LANG = 'es';
 let vsChecking = false; // true mientras vsCheckVivienda() está comprobando datos existentes — bloquea "Continuar"
+let vsFallo = false; // true si no se pudo leer lo guardado de la vivienda: no se deja continuar, porque al enviar se borraría el presupuesto anterior sin firmar
 let vsCheckSeq = 0; // contador de petición — evita que una respuesta tardía de un toggle anterior pise el caché de la última selección
 let currentStep = 1;
 const TOTAL_STEPS = 13; // 11 areas + confirm + firma
@@ -1939,13 +1971,13 @@ function submitEspecial() {
   const items = [];
   blocks.forEach(block => {
     const id = block.dataset.id;
-    const descripcion = block.querySelector('.especial-desc-input')?.value.trim() || '';
+    const descripcion = limpiarTexto(block.querySelector('.especial-desc-input')?.value.trim() || '');
     const unidades = Number(block.querySelector('.especial-uds-input')?.value || 0);
     if (!descripcion || !unidades || unidades < 1) return;
     const file = especialItemFiles[id];
     items.push({
       descripcion, unidades,
-      adjunto_nombre: file ? file.name : '',
+      adjunto_nombre: file ? limpiarTexto(file.name) : '',
       adjunto_base64: file ? file.base64 : ''
     });
   });
@@ -2096,7 +2128,7 @@ function submitDocs() {
       vivienda: SESSION_CODIGO,
       promocion: SESSION_PROMO,
       lang: LANG,
-      documentos: JSON.stringify(docsFiles.map(f => ({ nombre: f.name, pdf: f.base64 })))
+      documentos: JSON.stringify(docsFiles.map(f => ({ nombre: limpiarTexto(f.name), pdf: f.base64 })))
     })
   }).then(r => {
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -2124,6 +2156,7 @@ function submitExtras() {
 
   if (!promo || !codigo) { alert(LANG==='es'?'Error: vivienda no seleccionada.':'Error: no property selected.'); return; }
   if (!name || (!CONTRATO && !email)) { alert(LANG==='es'?'Introduzca nombre y email.':'Please enter name and email.'); return; }
+  if (!CONTRATO && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email)) { alert(LANG==='es'?'El email no es correcto. Escriba uno solo.':'The email is not valid. Enter only one.'); return; }
 
   // Build extras payload
   const extrasPayload = [];     // controla qué se escribe/actualiza en _datos
@@ -2271,10 +2304,10 @@ function submitExtras() {
     promocion: promo,
     lang: LANG,
     vivienda: codigo,
-    nombre: name,
-    email: email,
-    telefono: (document.getElementById('cPhone') ? document.getElementById('cPhone').value.trim() : ''),
-    observaciones: document.getElementById('cNotes').value.trim(),
+    nombre: limpiarTexto(name),
+    email: limpiarTexto(email),
+    telefono: limpiarTexto(document.getElementById('cPhone') ? document.getElementById('cPhone').value.trim() : ''),
+    observaciones: limpiarTexto(document.getElementById('cNotes').value.trim()),
     fecha: new Date().toLocaleDateString('es-ES'),
     total_sin_iva: grandTotal,
     total_iva: grandTotal * IVA_RATE,
@@ -2283,8 +2316,8 @@ function submitExtras() {
     post_entrega: POST_ENTREGA ? 'TRUE' : 'FALSE',
     modo: CONTRATO ? 'contrato' : '',
     accion: CONTRATO ? 'contrato' : '',
-    extras: JSON.stringify(extrasPayload),
-    extras_pdf: JSON.stringify(extrasPdfPayload),
+    extras: JSON.stringify(limpiarTextos(extrasPayload)),
+    extras_pdf: JSON.stringify(limpiarTextos(extrasPdfPayload)),
     estado: CONTRATO ? 'Firmado' : 'Enviado'
   };
 
@@ -2348,8 +2381,7 @@ function setLang(lang) {
   // Vivienda screen
   const vsSub = document.getElementById('vs-sub');
   if (vsSub) vsSub.textContent = lang === 'es' ? 'Selector de extras · Seleccione vivienda' : 'Extras selector · Select property';
-  const vsBtn = document.getElementById('vs-btn');
-  if (vsBtn) vsBtn.textContent = lang === 'es' ? 'Continuar →' : 'Continue →';
+  vsTextoBoton();
   const vsLblPromo = document.getElementById('vs-lbl-promo');
   if (vsLblPromo) vsLblPromo.textContent = lang === 'es' ? 'Promoción' : 'Development';
   const vsLblViv = document.getElementById('vs-lbl-viv');
