@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Serena Breeze — Contratos</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500&family=Roboto:wght@300;400&display=swap" rel="stylesheet">
@@ -1693,9 +1694,13 @@ function mostrarFormulario(tipo, modo) {
     if (!campo.appliesTo.includes(tipo)) return;
     if (tipo === 'reserva' && (campo.key === 'cliente1' || campo.key === 'cliente2')) {
       const n = campo.key === 'cliente1' ? 1 : 2;
+      // Se precarga el guardado. En las reservas anteriores al 28/12/2026 no
+      // se guardaba: al editarlas sale "Elige…" y no deja regenerar el PDF
+      // hasta elegirlo (ver enviarFormulario), en vez de volver a "Don".
+      const trat = val('tratamiento' + n);
       html += `
       <div class="form-field full"><label class="form-label">Tratamiento cliente ${n}</label>
-        <select class="form-input" id="f-tratamiento${n}"><option value="Don">Don</option><option value="Doña">Doña</option></select>
+        <select class="form-input" id="f-tratamiento${n}">${modo === 'editar' && !trat ? '<option value="">Elige…</option>' : ''}<option value="Don">Don</option><option value="Doña"${trat === 'Doña' ? ' selected' : ''}>Doña</option></select>
       </div>`;
     }
     html += `
@@ -1908,6 +1913,10 @@ function recogerCamposFormulario(tipo) {
   const ivaEl = document.getElementById('f-iva');
   campos.iva = ivaEl.value.trim();
   if (tipo === 'reserva') {
+    [1, 2].forEach(n => {
+      const trat = document.getElementById('f-tratamiento' + n).value;
+      if (trat && campos['cliente' + n]) campos['tratamiento' + n] = trat;
+    });
     campos.formula_clientes = construirFormulaClientes('es');
     campos.formula_clientes_en = construirFormulaClientes('en');
     const importeReserva = parsearMiles(document.getElementById('f-pago_reserv').value);
@@ -2015,6 +2024,13 @@ function confirmarAdjuntos(tipo, modo, archivos) {
 
 function enviarFormulario(tipo, modo) {
   modo = modo || 'nuevo';
+  if (tipo === 'reserva') {
+    const falta = [1, 2].filter(n => document.getElementById('f-cliente' + n).value.trim() && !document.getElementById('f-tratamiento' + n).value);
+    if (falta.length) {
+      document.getElementById('form-msg').innerHTML = `<div class="msg error">Elige el tratamiento (Don o Doña) de ${falta.map(n => escapeHtml(document.getElementById('f-cliente' + n).value.trim())).join(' y ')}. Sale en el contrato.</div>`;
+      return;
+    }
+  }
   if (modo === 'editar') {
     const docInfo = ULTIMA_PRECARGA && ULTIMA_PRECARGA.documentos
       ? (tipo === 'reserva' ? ULTIMA_PRECARGA.documentos.reserva : ULTIMA_PRECARGA.documentos.contrato)
