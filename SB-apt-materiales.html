@@ -462,6 +462,24 @@
   // ── ACCESO INTERNO (staff) ──
   const AUTH_URL = 'https://script.google.com/macros/s/AKfycbzC9AI5br9PbD6cwCN0ombsIE7HYdIK7Uz3QoGiSZ_QHVhz8FsGJLvfJfkU51DBbL4H/exec';
   const CLAVE_TOKEN_SESION = 'amal_token'; // compartida entre TODAS las herramientas (mismo origen github.io)
+
+  // ── LA SESIÓN VIAJA EN CADA LLAMADA A MAKE (28/12/2026) ──
+  // Make la comprueba antes de leer o guardar nada. Si no vale, responde 401 y no hace nada.
+  let tokenSesion = ''; // copia de esta pestaña, por si otra herramienta borra la guardada
+  function guardarToken(t) {
+    if (!t) return;
+    tokenSesion = t;
+    localStorage.setItem(CLAVE_TOKEN_SESION, t);
+  }
+  function tokenActual() { // se lee en cada llamada: si se vuelve a entrar en otra pestaña, vale aquí
+    return localStorage.getItem(CLAVE_TOKEN_SESION) || tokenSesion;
+  }
+  const TEXTO_SESION = 'Tu sesión ha caducado o no se ha podido comprobar. Abre esta misma página en otra pestaña, entra en «Acceso interno» y vuelve aquí a pulsar el botón. No se pierde lo que has elegido.';
+  function comprobarRespuesta(r) {
+    if (r.status === 401) { const e = new Error('Sesión no válida'); e.sesion = true; throw e; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r;
+  }
   const STAFF_WEBHOOK = 'https://hook.eu1.make.com/4kesrw63v96ar1gyutbacmbopzjak95v';
   let staffMode = false;
   let staffUsuario = '';
@@ -493,7 +511,7 @@
       .then(data => {
         if (!data.ok) { localStorage.removeItem(CLAVE_TOKEN_SESION); return; }
         staffUsuario = data.nombre || data.usuario;
-        if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token);
+        guardarToken(data.token);
         document.getElementById('staffPanelLogin').style.display = 'none';
         document.getElementById('staffPanelVivienda').style.display = 'block';
       })
@@ -525,7 +543,7 @@
           return;
         }
         staffUsuario = data.nombre || usuario;
-        if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token);
+        guardarToken(data.token);
         document.getElementById('staffPanelLogin').style.display = 'none';
         document.getElementById('staffPanelVivienda').style.display = 'block';
       })
@@ -592,8 +610,9 @@
     fetch(STAFF_WEBHOOK, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accion: 'consulta', vivienda: codigo })
+      body: JSON.stringify({ accion: 'consulta', vivienda: codigo, token: tokenActual() })
     })
+      .then(comprobarRespuesta)
       .then(r => r.json())
       .then(data => {
         document.getElementById('staffLoading').style.display = 'none';
@@ -628,9 +647,9 @@
         goTo(1);
         tick();
       })
-      .catch(() => {
+      .catch(e => {
         document.getElementById('staffLoading').style.display = 'none';
-        errEl.textContent = 'Error de conexión. Inténtalo de nuevo.';
+        errEl.textContent = e.sesion ? TEXTO_SESION : 'Error de conexión. Inténtalo de nuevo.';
       })
       .finally(() => {
         btn.disabled = false;
@@ -1014,6 +1033,7 @@
     if (staffMode) {
       const payload = {
         accion: 'guardar',
+        token: tokenActual(),
         vivienda: staffVivienda,
         nombre: name,
         email: email,
@@ -1030,20 +1050,31 @@
         mueble_b:     S['mueble_b']     || '',
         encimera:     S['encimera']     || ''
       };
+      // Hasta que Make no contesta no se da por guardado. Tarda unos 10 segundos.
+      const btnGuardar = document.querySelector('.btn-submit');
+      const textoBoton = btnGuardar.textContent;
+      btnGuardar.disabled = true;
+      btnGuardar.textContent = LANG==='es' ? 'Guardando…' : 'Saving…';
       fetch(STAFF_WEBHOOK, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
-      }).catch(e => console.error('Error webhook staff:', e));
-
-      document.getElementById('step-7').style.display = 'none';
-      document.getElementById('success').style.display = 'block';
-      document.querySelector('#success h2').textContent = LANG==='es' ? 'Elección guardada' : 'Selection saved';
-      document.querySelector('#success p').innerHTML = LANG==='es'
-        ? 'Se ha guardado la elección de materiales de <strong>' + staffVivienda + '</strong>.<br>El PDF se ha adjuntado a la tarjeta de Trello y se ha avisado a arquitectura.'
-        : 'The materials selection for <strong>' + staffVivienda + '</strong> has been saved.<br>The PDF has been attached to the Trello card and architecture has been notified.';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      window.parent.postMessage({ scrollTop: true }, '*');
+      }).then(comprobarRespuesta).then(() => {
+        document.getElementById('step-7').style.display = 'none';
+        document.getElementById('success').style.display = 'block';
+        document.querySelector('#success h2').textContent = LANG==='es' ? 'Elección guardada' : 'Selection saved';
+        document.querySelector('#success p').innerHTML = LANG==='es'
+          ? 'Se ha guardado la elección de materiales de <strong>' + staffVivienda + '</strong>.<br>El PDF se ha adjuntado a la tarjeta de Trello y se ha avisado a arquitectura.'
+          : 'The materials selection for <strong>' + staffVivienda + '</strong> has been saved.<br>The PDF has been attached to the Trello card and architecture has been notified.';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.parent.postMessage({ scrollTop: true }, '*');
+      }).catch(e => {
+        console.error('Error webhook staff:', e);
+        alert(e.sesion ? TEXTO_SESION : 'No se ha podido confirmar que se haya guardado. Vuelve a pulsar el botón. Si se repite, avisa a arquitectura@amalconsult.com.');
+      }).finally(() => {
+        btnGuardar.disabled = false;
+        btnGuardar.textContent = textoBoton;
+      });
       return;
     }
 

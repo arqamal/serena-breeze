@@ -207,6 +207,24 @@
 const LOGIN_URL = 'https://script.google.com/macros/s/AKfycbzC9AI5br9PbD6cwCN0ombsIE7HYdIK7Uz3QoGiSZ_QHVhz8FsGJLvfJfkU51DBbL4H/exec';
 const CLAVE_TOKEN_SESION = 'amal_token'; // compartida entre TODAS las herramientas (mismo origen github.io)
 
+// ── LA SESIÓN VIAJA EN CADA LLAMADA A MAKE (28/12/2026) ──
+// Make la comprueba antes de leer o guardar nada. Si no vale, responde 401 y no hace nada.
+let tokenSesion = ''; // copia de esta pestaña, por si otra herramienta borra la guardada
+function guardarToken(t) {
+  if (!t) return;
+  tokenSesion = t;
+  localStorage.setItem(CLAVE_TOKEN_SESION, t);
+}
+function tokenActual() { // se lee en cada llamada: si se vuelve a entrar en otra pestaña, vale aquí
+  return localStorage.getItem(CLAVE_TOKEN_SESION) || tokenSesion;
+}
+const TEXTO_SESION = 'Tu sesión ha caducado o no se ha podido comprobar. Recarga la página y vuelve a entrar.';
+function comprobarRespuesta(r) {
+  if (r.status === 401) { const e = new Error('Sesión no válida'); e.sesion = true; throw e; }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r;
+}
+
 function doLogin() {
   const u = document.getElementById('login-user').value.trim();
   const p = document.getElementById('login-pass').value;
@@ -228,7 +246,7 @@ function doLogin() {
           edita_pedido: data.dashboard_edita_pedido === true,
           ve_precio_total: data.dashboard_ve_precio_total === true
         };
-        if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token);
+        guardarToken(data.token);
         document.getElementById('login-screen').style.display = 'none';
         document.getElementById('app-wrapper').style.display = 'block';
         mostrarEstadoSinPromo();
@@ -267,7 +285,7 @@ function intentarSesionGuardada() {
         edita_pedido: data.dashboard_edita_pedido === true,
         ve_precio_total: data.dashboard_ve_precio_total === true
       };
-      if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token);
+      guardarToken(data.token);
       return true;
     })
     .catch(() => false);
@@ -409,9 +427,9 @@ function loadPromo(promo, forced) {
   fetch(WEBHOOK_DASHBOARD, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ accion: 'consultar', promocion: promo })
+    body: JSON.stringify({ accion: 'consultar', promocion: promo, token: tokenActual() })
   })
-    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(r => comprobarRespuesta(r).json())
     .then(data => {
       DATA_EXTRAS = data.extras || [];
       DATA_ESPECIALES = data.especiales || [];
@@ -421,7 +439,7 @@ function loadPromo(promo, forced) {
     })
     .catch(e => {
       ind.className = 'err';
-      ind.textContent = 'Error al cargar los datos: ' + e.message;
+      ind.textContent = e.sesion ? TEXTO_SESION : 'Error al cargar los datos: ' + e.message;
     });
 }
 
@@ -816,9 +834,9 @@ function toggleTick(checkbox) {
   fetch(WEBHOOK_DASHBOARD, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ accion, promocion, vivienda, post_entrega, id, valor })
+    body: JSON.stringify({ accion, promocion, vivienda, post_entrega, id, valor, token: tokenActual() })
   })
-    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(r => comprobarRespuesta(r).json())
     .then(data => {
       if (!data || data.ok !== true) throw new Error('respuesta sin ok:true');
       checkbox.classList.remove('saving');
@@ -830,6 +848,7 @@ function toggleTick(checkbox) {
       checkbox.checked = !checkbox.checked; // revertir
       if (extra) extra[campo] = checkbox.checked ? 'TRUE' : 'FALSE';
       setTimeout(() => checkbox.classList.remove('err-flash'), 2000);
+      if (e.sesion) alert(TEXTO_SESION);
     });
 }
 

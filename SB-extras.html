@@ -351,6 +351,28 @@
 const LOGIN_URL = 'https://script.google.com/macros/s/AKfycbzC9AI5br9PbD6cwCN0ombsIE7HYdIK7Uz3QoGiSZ_QHVhz8FsGJLvfJfkU51DBbL4H/exec';
 const CLAVE_TOKEN_SESION = 'amal_token'; // compartida entre TODAS las herramientas (mismo origen github.io)
 
+// ── LA SESIÓN VIAJA EN CADA LLAMADA A MAKE (28/12/2026) ──
+// Make la comprueba antes de leer o guardar nada. Si no vale, responde 401 y no hace nada.
+let tokenSesion = ''; // copia de esta pestaña, por si otra herramienta borra la guardada
+function guardarToken(t) {
+  if (!t) return;
+  tokenSesion = t;
+  localStorage.setItem(CLAVE_TOKEN_SESION, t);
+}
+function tokenActual() { // se lee en cada llamada: si se vuelve a entrar en otra pestaña, vale aquí
+  return localStorage.getItem(CLAVE_TOKEN_SESION) || tokenSesion;
+}
+function textoSesion() {
+  return LANG === 'es'
+    ? 'Su sesión ha caducado o no se ha podido comprobar. Abra esta misma página en otra pestaña, entre con su usuario y vuelva aquí a pulsar el botón. No se pierde lo que ha escrito.'
+    : 'Your session has expired or could not be verified. Open this same page in another tab, log in, then come back here and press the button again. Nothing you have entered is lost.';
+}
+function comprobarRespuesta(r) {
+  if (r.status === 401) { const e = new Error('Sesión no válida'); e.sesion = true; throw e; }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r;
+}
+
 // ─── WEBHOOKS ────────────────────────────────────────────────────────
 const WEBHOOK_SUBMIT  = 'https://hook.eu1.make.com/1o69ejvny1ecqirrvqcewxho8l7s7vcd';
 const WEBHOOK_CONSULTA = 'https://hook.eu1.make.com/i989c4dnkdndhgcb78ebh3kyq1kb5ypx';
@@ -383,7 +405,7 @@ function doLogin() {
     .then(r => r.json())
     .then(data => {
       if (data.ok) {
-        if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token);
+        guardarToken(data.token);
         document.getElementById('login-screen').style.display = 'none';
         document.getElementById('vivienda-screen').classList.add('visible');
         document.getElementById('logout-link').classList.add('visible');
@@ -420,7 +442,7 @@ function intentarSesionGuardada() {
         localStorage.removeItem(CLAVE_TOKEN_SESION);
         return false;
       }
-      if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token); // renueva caducidad
+      guardarToken(data.token); // renueva caducidad
       return true;
     })
     .catch(() => false); // sin conexión: se cae al login normal, no se bloquea la pantalla
@@ -516,9 +538,9 @@ async function vsCheckVivienda() {
     const res = await fetch(WEBHOOK_CONSULTA, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ vivienda: codigo, post_entrega: POST_ENTREGA ? 'TRUE' : 'FALSE', modo: CONTRATO ? 'contrato' : '' })
+      body: JSON.stringify({ token: tokenActual(), vivienda: codigo, post_entrega: POST_ENTREGA ? 'TRUE' : 'FALSE', modo: CONTRATO ? 'contrato' : '' })
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    comprobarRespuesta(res);
     // Un salto de línea escrito a mano en la Sheet llega tal cual y JSON.parse lo rechaza: se cambia por un espacio
     const data = limpiarTextos(JSON.parse((await res.text()).replace(/[\u0000-\u001f]+/g, ' ')));
     if (!Array.isArray(data) && !Array.isArray(data.extras)) throw new Error('Respuesta sin extras');
@@ -545,7 +567,7 @@ async function vsCheckVivienda() {
     console.error('Error al leer lo guardado:', e);
     vsFallo = true; vsTextoBoton();
     info.className = 'vsearch-info visible error';
-    info.textContent = LANG === 'es'
+    info.textContent = e.sesion ? textoSesion() : LANG === 'es'
       ? `No se han podido leer los extras guardados de ${codigo}. No se puede continuar, porque al enviar se perdería el presupuesto anterior. Pulse Reintentar. Si vuelve a fallar, avise a arquitectura@amalconsult.com.`
       : `The saved extras for ${codigo} could not be read. You cannot continue, because sending would delete the previous quote. Press Try again. If it fails again, contact arquitectura@amalconsult.com.`;
     document.getElementById('vs-btn')._cachedExtras = [];
@@ -1826,6 +1848,7 @@ function submitSigned() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      token: tokenActual(),
       vivienda: SESSION_CODIGO,
       promocion: SESSION_PROMO,
       lang: LANG,
@@ -1834,7 +1857,7 @@ function submitSigned() {
       pdf_firmado: signedPdfBase64
     })
   }).then(r => {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    comprobarRespuesta(r);
     if (btn) {
       btn.textContent = LANG==='es'?'✓ Documento enviado':'✓ Document sent';
       btn.style.background = '#2d7a2d';
@@ -1845,6 +1868,7 @@ function submitSigned() {
     btn.parentNode.insertBefore(chip, btn.nextSibling);
   }).catch(e => {
     console.error('Error:', e);
+    if (e.sesion) alert(textoSesion());
     if (btn) {
       btn.textContent = LANG==='es'?'✗ Error — pulse para reintentar':'✗ Error — click to retry';
       btn.style.background = '#b00020';
@@ -1998,6 +2022,7 @@ function submitEspecial() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      token: tokenActual(),
       vivienda: SESSION_CODIGO,
       promocion: SESSION_PROMO,
       post_entrega: POST_ENTREGA ? 'TRUE' : 'FALSE',
@@ -2005,7 +2030,7 @@ function submitEspecial() {
       solicitudes: JSON.stringify(items)
     })
   }).then(r => {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    comprobarRespuesta(r);
     items.forEach(it => {
       ESPECIALES.push({
         id: 'pend_' + Date.now() + '_' + Math.floor(Math.random()*10000),
@@ -2025,6 +2050,7 @@ function submitEspecial() {
     if (btn) { btn.textContent = LANG==='es'?'Enviar solicitud →':'Send request →'; btn.disabled = false; delete btn.dataset.sending; }
   }).catch(e => {
     console.error('Error extra especial:', e);
+    if (e.sesion) alert(textoSesion());
     if (btn) {
       btn.textContent = LANG==='es'?'✗ Error — pulse para reintentar':'✗ Error — click to retry';
       btn.disabled = false;
@@ -2125,19 +2151,21 @@ function submitDocs() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      token: tokenActual(),
       vivienda: SESSION_CODIGO,
       promocion: SESSION_PROMO,
       lang: LANG,
       documentos: JSON.stringify(docsFiles.map(f => ({ nombre: limpiarTexto(f.name), pdf: f.base64 })))
     })
   }).then(r => {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    comprobarRespuesta(r);
     if (btn) {
       btn.textContent = `✓ ${docsFiles.length} ${LANG==='es'?'documento(s) enviado(s)':'document(s) sent'}`;
       btn.style.background = '#2d7a2d';
     }
   }).catch(e => {
     console.error('Error docs:', e);
+    if (e.sesion) alert(textoSesion());
     if (btn) {
       btn.textContent = LANG==='es'?'✗ Error — pulse para reintentar':'✗ Error — click to retry';
       btn.style.background = '#b00020';
@@ -2301,6 +2329,7 @@ function submitExtras() {
   }
 
   const payload = {
+    token: tokenActual(),
     promocion: promo,
     lang: LANG,
     vivienda: codigo,
@@ -2331,10 +2360,7 @@ function submitExtras() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   })
-  .then(r => {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
-  })
+  .then(r => comprobarRespuesta(r).json())
   .then(data => {
     // Navigate to step 13
     const confirmStep = document.getElementById('step-' + (TOTAL_STEPS - 1));
@@ -2366,7 +2392,7 @@ function submitExtras() {
       btnSubmit.textContent = LANG==='es' ? '✗ Error — pulse para reintentar' : '✗ Error — click to retry';
       btnSubmit.style.background = '#b00020';
     }
-    alert(LANG==='es'
+    alert(e.sesion ? textoSesion() : LANG==='es'
       ? 'No se ha podido enviar la selección. Compruebe su conexión e inténtelo de nuevo.'
       : 'Could not submit the selection. Please check your connection and try again.');
   });
