@@ -329,6 +329,8 @@ const CAMPOS_PROMO_CONTRATO = ['vendedor','dom_vendedor','cif_vendedor','rep_ven
 let SESSION_PROMO = null;
 let SESSION_COD_VIV = null;
 let SESSION_USUARIO = null;
+let SESSION_TOKEN = null;     // se manda en cada llamada; GeneradorContratos.gs lo exige
+let SESION_CADUCADA = false;  // true mientras se pide entrar de nuevo con trabajo en pantalla
 let ULTIMA_PRECARGA = null; // respuesta cruda de 'precargar'
 let LISTADO_DATA = [];      // respuesta cruda de 'listar_estado'
 let PENDIENTE_ACCION = null; // {tipo, modo} — acción a abrir en cuanto cargue precargar
@@ -354,6 +356,7 @@ function intentarSesionGuardada() {
         return false;
       }
       SESSION_USUARIO = data.usuario;
+      SESSION_TOKEN = data.token || token;
       if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token); // renueva caducidad
       return true;
     })
@@ -363,6 +366,20 @@ function intentarSesionGuardada() {
 function cerrarSesion() {
   localStorage.removeItem(CLAVE_TOKEN_SESION);
   location.reload();
+}
+
+// La sesión caduca a las 12 h. Se pide entrar otra vez por encima de lo que
+// haya en pantalla: no se recarga, para no perder un formulario a medias.
+function pedirLoginDeNuevo() {
+  SESION_CADUCADA = true;
+  SESSION_TOKEN = null;
+  localStorage.removeItem(CLAVE_TOKEN_SESION);
+  document.getElementById('login-pass').value = '';
+  const errorEl = document.getElementById('login-error');
+  errorEl.textContent = 'Tu sesión ha caducado. Entra de nuevo y repite la última acción: lo que tenías en pantalla sigue ahí.';
+  errorEl.style.display = 'block';
+  document.getElementById('login-screen').style.display = '';
+  sendHeight();
 }
 
 function doLogin() {
@@ -383,9 +400,15 @@ function doLogin() {
     .then(data => {
       if (data.ok) {
         SESSION_USUARIO = data.usuario || u;
+        SESSION_TOKEN = data.token || null;
         if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token);
         document.getElementById('login-screen').style.display = 'none';
-        document.getElementById('listado-screen').classList.add('visible');
+        if (SESION_CADUCADA) {
+          SESION_CADUCADA = false; // se sigue donde se estaba, sin perder el formulario
+        } else {
+          document.getElementById('listado-screen').classList.add('visible');
+        }
+        sendHeight();
       } else if (data.motivo === 'sin_acceso') {
         errorEl.textContent = 'Tu usuario no tiene acceso a esta herramienta.';
         errorEl.style.display = 'block';
@@ -2224,7 +2247,13 @@ function llamarBackend(payload) {
   if (payload.accion === 'sustituir_pdf_con_adjuntos') {
     console.log('DEBUG payload.adjuntos:', payload.adjuntos ? payload.adjuntos.length : 'undefined/no existe el campo');
   }
-  return fetch(CONTRATOS_URL, { method: 'POST', body: JSON.stringify(payload) }).then(r => r.json());
+  const tokenUsado = SESSION_TOKEN;
+  return fetch(CONTRATOS_URL, { method: 'POST', body: JSON.stringify(Object.assign({}, payload, { token: tokenUsado })) })
+    .then(r => r.json())
+    .then(data => {
+      if (data.motivo === 'sin_sesion' && tokenUsado === SESSION_TOKEN) pedirLoginDeNuevo();
+      return data;
+    });
 }
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
