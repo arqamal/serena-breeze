@@ -1235,15 +1235,6 @@
       alert(LANG==='es' ? 'Por favor, seleccione la promoción y la vivienda antes de confirmar.' : 'Please select the development and property before confirming.');
       return;
     }
-    // El comprador solo puede confirmar una vez: no se le deja enviar una elección
-    // incompleta. En Acceso interno sí, para poder guardar algo a medias.
-    if (!staffMode) {
-      const faltan = Object.keys(LABELS_I18N).filter(k => !S[k]).map(k => '- ' + LABELS_I18N[k][LANG]);
-      if (faltan.length) {
-        alert((LANG==='es' ? 'Falta por elegir:' : 'Still to be chosen:') + '\n\n' + faltan.join('\n'));
-        return;
-      }
-    }
 
     if (staffMode) {
       const payload = {
