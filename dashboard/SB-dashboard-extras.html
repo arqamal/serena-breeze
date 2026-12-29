@@ -91,6 +91,7 @@
   .extras-table tr:hover td { background: var(--off-white); }
   .extras-table td.tc { text-align: center; }
   .extras-table td.tr { text-align: right; font-family: 'Oswald', sans-serif; font-size: 13px; white-space: nowrap; }
+  .extras-table td.tr small.dto { display: block; font-family: 'Roboto', sans-serif; font-size: 10px; color: var(--slate-gray); }
   .extras-table td.ts { text-align: center; }
   .extras-table td.tp { text-align: center; }
   .extras-table td.extra-name { }
@@ -171,7 +172,7 @@
 
 <div id="app-wrapper">
   <main>
-    <div class="sec-eyebrow">Serena Breeze · Aftersale</div>
+    <div class="sec-eyebrow">Serena Breeze · Extras</div>
     <div class="sec-title">Extras por vivienda</div>
     <div class="sec-desc">Listado de todas las viviendas con extras registrados (catálogo, personalizados y solicitudes de extras especiales), agrupados por vivienda. Solo se muestran viviendas con al menos un extra.</div>
 
@@ -390,6 +391,12 @@ function esDescuento(e) {
 }
 function oficioDe(e) { return esDescuento(e) ? '' : (e.oficio || ''); }
 
+// Descuento en % de una línea (columna descuento_pct de _datos). No es un abono: el extra
+// se instala igual, solo cambia lo que se cobra. Un 100 % es un extra regalado: total 0 €.
+function pctDe(e) { return Number(e.descuento_pct) || 0; }
+function totalDe(e) { return (Number(e.qty)||0) * (Number(e.price)||0) * (1 - pctDe(e) / 100); }
+function textoPct(e) { return pctDe(e) ? 'Dto. ' + pctDe(e).toLocaleString('es-ES') + ' %' : ''; }
+
 function mostrarEstadoSinPromo() {
   // Se llama justo tras entrar (login o token guardado): momento en que ya
   // se conocen los permisos → mostrar/ocultar el botón de vista.
@@ -536,7 +543,7 @@ function renderDashboard() {
       const chip = firmado
         ? '<span class="status-chip chip-firmado">Firmado</span>'
         : '<span class="status-chip chip-enviado">Enviado</span>';
-      const total = (Number(e.qty)||0) * (Number(e.price)||0);
+      const total = totalDe(e);
       const isSub = /^.+_sub\d+$/.test(String(e.id || ''));
       const esPadreDePack = idsPadreDePack.has(String(e.id || ''));
       const descuento = esDescuento(e);
@@ -581,7 +588,7 @@ function renderDashboard() {
         <tr${descuento ? ' class="fila-descuento"' : ''}>
           <td class="${nameClass}">${badgeContrato}${badgeDescuento}${escapeHtml(e.extra || e.id || '')}${oficioDe(e) ? '<span class="extra-oficio">'+escapeHtml(oficioDe(e))+'</span>' : ''}</td>
           <td class="tc">${isSub ? '' : (e.qty ?? '')}</td>
-          <td class="tr">${isSub ? '' : fmtEur(e.price)}</td>
+          <td class="tr">${isSub ? '' : fmtEur(e.price)}${!isSub && pctDe(e) ? '<small class="dto">'+textoPct(e)+'</small>' : ''}</td>
           <td class="tr">${isSub ? '' : fmtEur(total)}</td>
           <td class="ts">${chip}</td>
           <td class="tp">${celdaTick('revisado_arquitectura', 'marcar_planos')}</td>
@@ -714,7 +721,7 @@ function descargarPDFVivienda(ev, v) {
       const filas = g.extras.map(e => {
         const isSub = /^.+_sub\d+$/.test(String(e.id || ''));
         const esPadreDePack = idsPadreDePack.has(String(e.id || ''));
-        const nombre = (isSub ? '   ↳ ' : '') + (e.extra || e.id || '');
+        const nombre = (isSub ? '     – ' : '') + (e.extra || e.id || '');
         return [
           nombre,
           e.descripcion || '',
@@ -747,13 +754,13 @@ function descargarPDFVivienda(ev, v) {
         const isSub = /^.+_sub\d+$/.test(String(e.id || ''));
         const esPadreDePack = idsPadreDePack.has(String(e.id || ''));
         const descuento = esDescuento(e);
-        const nombre = (isSub ? '   ↳ ' : '') + (descuento ? 'DESCUENTO · ' : '') + (e.extra || e.id || '');
-        const total = (Number(e.qty)||0) * (Number(e.price)||0);
+        const nombre = (isSub ? '     – ' : '') + (descuento ? 'DESCUENTO · ' : '') + (e.extra || e.id || '');
+        const total = totalDe(e);
         const sinTicks = esPadreDePack || descuento;
         return [
           nombre,
           isSub ? '' : (e.qty ?? ''),
-          isSub ? '' : fmtEur(e.price),
+          isSub ? '' : fmtEur(e.price) + (pctDe(e) ? '\n' + textoPct(e) : ''),
           isSub ? '' : fmtEur(total),
           e.estado === 'Firmado' ? 'Firmado' : 'Enviado',
           sinTicks ? '—' : (String(e.revisado_arquitectura).toUpperCase() === 'TRUE' ? 'Sí' : 'No'),
@@ -908,7 +915,7 @@ if ('serviceWorker' in navigator) {
       var box = login.querySelector('.login-box');
       return Math.max(560, (box ? box.offsetHeight : 0) + 96);
     }
-    return Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+    return document.body.scrollHeight; // solo el contenido: documentElement mide como mínimo lo que ya mide el marco y no dejaba encogerlo
   }
   var ultimaAltura = 0;
   function sendHeight() {
