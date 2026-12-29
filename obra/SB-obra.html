@@ -1295,8 +1295,9 @@ $('form-login').addEventListener('submit', async (e) => {
 });
 
 $('salir').addEventListener('click', () => {
-  if (!confirm('¿Cerrar sesión?')) return;
-  localStorage.removeItem(CLAVE_TOKEN);
+  // El login es común: si se dejaran las otras llaves, al recargar volvería a entrar sola
+  if (!confirm('¿Cerrar sesión?\n\nSe cierra también en Dashboard de materiales, Reuniones y Tareas.')) return;
+  [CLAVE_TOKEN, 'amal_token_tareas'].concat(CLAVES_TOKEN_COMUNES).forEach(k => localStorage.removeItem(k));
   location.reload();
 });
 

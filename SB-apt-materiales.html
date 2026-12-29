@@ -509,7 +509,13 @@
     })
       .then(r => r.json())
       .then(data => {
-        if (!data.ok) { localStorage.removeItem(CLAVE_TOKEN_SESION); return; }
+        if (!data.ok) {
+          // La sesión es común: si vale pero falta el permiso de esta herramienta,
+          // no se borra, para no echar al usuario de las demás.
+          if (data.motivo === 'sin_acceso') document.getElementById('staffLoginError').textContent = 'Tu usuario no tiene acceso a materiales.';
+          else localStorage.removeItem(CLAVE_TOKEN_SESION);
+          return;
+        }
         staffUsuario = data.nombre || data.usuario;
         guardarToken(data.token);
         document.getElementById('staffPanelLogin').style.display = 'none';

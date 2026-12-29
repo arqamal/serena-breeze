@@ -353,7 +353,15 @@ function intentarSesionGuardada() {
     .then(r => r.json())
     .then(data => {
       if (!data.ok) {
-        localStorage.removeItem(CLAVE_TOKEN_SESION);
+        // La sesión es común: si vale pero falta el permiso de esta herramienta,
+        // no se borra, para no echar al usuario de las demás.
+        if (data.motivo === 'sin_acceso') {
+          const errorEl = document.getElementById('login-error');
+          errorEl.textContent = 'Tu usuario no tiene acceso a esta herramienta.';
+          errorEl.style.display = 'block';
+        } else {
+          localStorage.removeItem(CLAVE_TOKEN_SESION);
+        }
         return false;
       }
       SESSION_USUARIO = data.usuario;
