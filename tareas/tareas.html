@@ -227,6 +227,7 @@
   /* Aviso con «Deshacer» */
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 14px;
     max-width: calc(100vw - 32px); padding: 10px 10px 10px 18px; background: var(--black); color: var(--white); font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  .toast.en-iframe { position: absolute; bottom: auto; }
   .toast-btn { background: transparent; border: 1px solid var(--white); color: var(--white); font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; padding: 8px 14px; cursor: pointer; }
   .toast-btn:hover, .toast-btn:focus-visible { background: var(--white); color: var(--black); }
   .toast-btn:empty { display: none; }
@@ -235,6 +236,7 @@
 
   /* Login */
   #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  #login.seguir { min-height: 0; padding-top: 40px; }
   .login-box { width: 100%; max-width: 380px; padding: 40px 32px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 16px; }
   .login-logo { font-family: 'Oswald', sans-serif; font-size: 18px; letter-spacing: 3px; text-transform: uppercase; color: var(--black); }
   .login-sub { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); margin-bottom: 16px; }
@@ -518,7 +520,7 @@ function volverAEntrar() {
       if (r.ok && r.usuario === S.usuario) { sesionRenovada(r); return; }
     }
     $('app').classList.add('oculto');
-    $('login').classList.remove('oculto'); $('form-login').classList.remove('oculto');
+    $('login').classList.remove('oculto'); $('login').classList.add('seguir'); $('form-login').classList.remove('oculto');
     $('l-usuario').value = S.usuario; $('l-usuario').readOnly = true; $('l-pass').value = '';
     $('l-error').textContent = 'La sesión ha caducado. Pon la contraseña para seguir donde estabas: no se pierde nada de lo que has escrito.';
     enviarAltura();
@@ -529,7 +531,7 @@ function volverAEntrar() {
 function sesionRenovada(r) {
   S.token = r.token; S.token_archivos = r.token_archivos;
   guardarLocal(CLAVE_TOKEN, r.token);
-  $('login').classList.add('oculto'); $('app').classList.remove('oculto');
+  $('login').classList.add('oculto'); $('login').classList.remove('seguir'); $('app').classList.remove('oculto');
   $('l-usuario').readOnly = false; $('l-pass').value = ''; $('l-error').textContent = '';
   enviarAltura();
   const v = VOLVER; VOLVER = null;
@@ -888,7 +890,9 @@ function pintarModal() {
   if (!t) { $('modal-caja').innerHTML = ''; return; }
   $('modal-caja').innerHTML = `<div class="modal-cab"><span class="etq">${esc(t.tipo === 'Tarea' ? 'Tarea' : 'A tener en cuenta')}</span>` +
     `<button type="button" class="modal-cerrar" data-accion="cerrar-modal" aria-label="Cerrar">×</button></div>` + tarjeta(t);
-  if (!estaba) $('modal-caja').querySelector('.modal-cerrar').focus();
+  if (estaba) return;
+  $('modal-caja').querySelector('.modal-cerrar').focus({ preventScroll: true });
+  if (EN_IFRAME) medirVisible().then(v => { $('modal').style.paddingTop = (v ? Math.round(v.top) + 20 : Math.max(20, ULTIMO_Y - 60)) + 'px'; enviarAltura(); });
 }
 function cerrarModal() { if (!descartarEdicion()) return; ABIERTA = null; pintar(); }
 
@@ -1316,12 +1320,41 @@ $('f-buscar').addEventListener('input', () => {
 
 // ─── AVISO CON «DESHACER» ───────────────────────────────────────────
 let TOAST = null, TOAST_TIMER = null;
+// Dentro de Webflow, el marco crece con su contenido y su ventana es toda la página: lo «fijo» quedaría fuera de la vista.
+// Un IntersectionObserver nuevo da en su primera llamada qué parte del marco está en pantalla. Mientras el aviso está
+// abierto se vuelve a medir, por si se desplaza la página de fuera. Sin medida, bajo el último clic.
+const EN_IFRAME = window.parent !== window;
+let ULTIMO_Y = 0, VISIBLE = null, MEDIDOR = null;
+document.addEventListener('pointerdown', e => { ULTIMO_Y = e.pageY; }, true);
+function medirVisible() {
+  return new Promise(fin => {
+    if (!('IntersectionObserver' in window)) { fin(null); return; }
+    const io = new IntersectionObserver(es => {
+      io.disconnect();
+      const r = es[es.length - 1].intersectionRect;
+      fin(r && r.height > 0 ? { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY } : null);
+    });
+    io.observe(document.body);
+  });
+}
+function colocarToast() {
+  const t = $('toast');
+  t.classList.add('en-iframe');
+  const alto = t.offsetHeight || 52;
+  const y = VISIBLE ? VISIBLE.bottom - alto - 20 : ULTIMO_Y + 36;
+  t.style.top = Math.round(Math.max(VISIBLE ? VISIBLE.top + 10 : 10, Math.min(y, Math.max(10, document.body.scrollHeight - alto - 10)))) + 'px';
+}
+async function seguirToast() { VISIBLE = await medirVisible(); if (TOAST) colocarToast(); }
 function mostrarToast(ms) {
   clearTimeout(TOAST_TIMER);
   TOAST_TIMER = setTimeout(ocultarToast, ms);
   $('toast').classList.remove('oculto');
+  if (!EN_IFRAME) return;
+  colocarToast(); seguirToast();
+  clearInterval(MEDIDOR);
+  MEDIDOR = setInterval(seguirToast, 300);
 }
-function ocultarToast() { clearTimeout(TOAST_TIMER); TOAST = null; $('toast').classList.add('oculto'); }
+function ocultarToast() { clearTimeout(TOAST_TIMER); clearInterval(MEDIDOR); TOAST = null; $('toast').classList.add('oculto'); }
 function avisoDeshacer(accion, r) {
   TOAST = { lote: r.lote };
   const esDeshacer = accion === 'deshacer';
@@ -1346,10 +1379,13 @@ $('toast-btn').addEventListener('click', async () => {
   await cargar();
 });
 
-// ─── IFRAME (si se incrusta en Webflow) ─────────────────────────────
+// ─── MARCO DE WEBFLOW ───────────────────────────────────────────────
+// La ventana de una tarea va por encima y no cuenta en la altura de la página: se mide hasta su último elemento.
 function enviarAltura() {
   if (window.parent === window) return;
-  window.parent.postMessage({ iframeHeight: document.body.scrollHeight }, '*');
+  let alto = document.body.scrollHeight;
+  if (!$('modal').classList.contains('oculto')) alto = Math.max(alto, Math.ceil($('modal-caja').getBoundingClientRect().bottom + window.scrollY + 20));
+  window.parent.postMessage({ iframeHeight: alto }, '*');
 }
 window.addEventListener('resize', enviarAltura);
 
