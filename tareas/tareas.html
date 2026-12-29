@@ -239,6 +239,7 @@
   .login-logo { font-family: 'Oswald', sans-serif; font-size: 18px; letter-spacing: 3px; text-transform: uppercase; color: var(--black); }
   .login-sub { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); margin-bottom: 16px; }
   .login-box .btn-negro { min-height: 52px; }
+  .login-box p { line-height: 1.5; }
 
   @media (max-width: 599px) {
     .cab { padding: 16px 16px 10px; }
@@ -275,6 +276,14 @@
     <button class="btn-negro" id="l-btn" type="submit">Acceder →</button>
     <div class="error" id="l-error" role="alert"></div>
   </form>
+  <div class="login-box oculto" id="sin-conexion" role="alert">
+    <div>
+      <div class="login-logo">AMAL</div>
+      <div class="login-sub">Tareas · Uso interno</div>
+    </div>
+    <p>No hay conexión con el servidor. Comprueba la cobertura. Tu sesión sigue abierta: no hace falta volver a poner la contraseña.</p>
+    <button class="btn-negro" id="reintentar" type="button">Reintentar</button>
+  </div>
 </div>
 
 <div id="app" class="app oculto">
@@ -421,6 +430,7 @@ let BUSCAR = '';
 let COL = 'Tarea';                              // columna a la vista en el móvil
 let TIPO_NUEVA = 'Tarea';
 let ABIERTA = null;                             // tarjeta desplegada
+let EDICION = null;                             // lo cambiado en ella y aún sin guardar: { id, campos }
 const DESL = {};                                // foto a la vista en el deslizante de cada tarjeta
 const FOTOS_NUEVA = [];                         // { file, url (vista previa), subida (url de Drive) }
 let FOTO_DESTINO = null;                        // 'nueva' o el id de la tarea a la que se añaden
@@ -449,7 +459,7 @@ const ICONO_CAMARA = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none
 
 // ─── API ────────────────────────────────────────────────────────────
 // Sin cabecera Content-Type: el navegador lo manda como texto y no hace preflight.
-async function api(accion, extra) {
+async function api(accion, extra, repetida) {
   const cuerpo = Object.assign({ accion }, extra || {});
   if (accion !== 'login') cuerpo.token = S && S.token;
   let r;
@@ -460,6 +470,7 @@ async function api(accion, extra) {
     return { ok: false, motivo: 'red', detalle: 'Sin conexión con el servidor. Comprueba la cobertura y vuelve a intentarlo.' };
   }
   if (r && r.ok && r.lote) avisoDeshacer(accion, r);
+  if (!r.ok && accion !== 'login' && r.motivo === 'token_invalido' && !repetida) { await volverAEntrar(); return api(accion, extra, true); }
   if (!r.ok && accion !== 'login' && (r.motivo === 'token_invalido' || r.motivo === 'sin_acceso')) {
     guardarLocal(CLAVE_TOKEN, null);
     alert(r.motivo === 'token_invalido' ? 'La sesión ha caducado. Vuelve a entrar.' : MENSAJES.sin_acceso);
@@ -470,16 +481,59 @@ async function api(accion, extra) {
 
 // ─── LOGIN ──────────────────────────────────────────────────────────
 async function arrancar() {
+  $('sin-conexion').classList.add('oculto');
   for (const clave of [CLAVE_TOKEN].concat(CLAVES_TOKEN_COMUNES)) {
     const t = leerLocal(clave);
     if (!t) continue;
     const r = await api('login', { herramienta: 'tareas', token: t });
     if (r.ok) { entrar(r); return; }
+    // Sin cobertura, o con el servidor fallando, la sesión sigue valiendo: no se borra y se puede reintentar
+    if (r.motivo === 'red' || r.motivo === 'error') {
+      $('login').classList.remove('oculto'); $('form-login').classList.add('oculto'); $('sin-conexion').classList.remove('oculto');
+      enviarAltura();
+      return;
+    }
     if (clave === CLAVE_TOKEN) guardarLocal(CLAVE_TOKEN, null);
   }
-  $('login').classList.remove('oculto');
+  $('login').classList.remove('oculto'); $('form-login').classList.remove('oculto');
   $('l-usuario').focus();
   enviarAltura();
+}
+$('reintentar').addEventListener('click', arrancar);
+window.addEventListener('online', () => { if (!$('sin-conexion').classList.contains('oculto')) arrancar(); });
+
+// La sesión dura 12 horas. Si caduca con la página abierta se pide la contraseña aquí mismo y se sigue con lo que se
+// estaba haciendo: recargar la página borraría las fotos elegidas y lo que se estuviera cambiando en una tarjeta.
+let VOLVER = null;   // { promesa, seguir } mientras se espera
+function volverAEntrar() {
+  if (VOLVER) return VOLVER.promesa;
+  VOLVER = {};
+  VOLVER.promesa = new Promise(ok => { VOLVER.seguir = ok; });
+  (async () => {
+    // Quizá ya ha entrado en otra pestaña o en otra herramienta
+    for (const clave of [CLAVE_TOKEN].concat(CLAVES_TOKEN_COMUNES)) {
+      const t = leerLocal(clave);
+      if (!t || t === S.token) continue;
+      const r = await api('login', { herramienta: 'tareas', token: t });
+      if (r.ok && r.usuario === S.usuario) { sesionRenovada(r); return; }
+    }
+    $('app').classList.add('oculto');
+    $('login').classList.remove('oculto'); $('form-login').classList.remove('oculto');
+    $('l-usuario').value = S.usuario; $('l-usuario').readOnly = true; $('l-pass').value = '';
+    $('l-error').textContent = 'La sesión ha caducado. Pon la contraseña para seguir donde estabas: no se pierde nada de lo que has escrito.';
+    enviarAltura();
+    $('l-pass').focus();
+  })();
+  return VOLVER.promesa;
+}
+function sesionRenovada(r) {
+  S.token = r.token; S.token_archivos = r.token_archivos;
+  guardarLocal(CLAVE_TOKEN, r.token);
+  $('login').classList.add('oculto'); $('app').classList.remove('oculto');
+  $('l-usuario').readOnly = false; $('l-pass').value = ''; $('l-error').textContent = '';
+  enviarAltura();
+  const v = VOLVER; VOLVER = null;
+  v.seguir();
 }
 
 $('form-login').addEventListener('submit', async (e) => {
@@ -492,12 +546,14 @@ $('form-login').addEventListener('submit', async (e) => {
   const r = await api('login', { herramienta: 'tareas', usuario, pass });
   btn.disabled = false; btn.textContent = 'Acceder →';
   if (!r.ok) { err.textContent = r.motivo === 'red' ? r.detalle : (MENSAJES[r.motivo] || 'No se ha podido entrar (' + (r.detalle || r.motivo) + ').'); return; }
-  entrar(r);
+  $('l-pass').value = '';
+  if (VOLVER) sesionRenovada(r); else entrar(r);
 });
 
 $('salir').addEventListener('click', () => {
-  if (!confirm('¿Cerrar sesión?')) return;
-  guardarLocal(CLAVE_TOKEN, null);
+  // El login es común: si se dejaran las otras llaves, al recargar volvería a entrar sola
+  if (!confirm('¿Cerrar sesión?\n\nSe cierra también en Gestión de obra, Dashboard de materiales y Reuniones.')) return;
+  [CLAVE_TOKEN].concat(CLAVES_TOKEN_COMUNES).forEach(k => guardarLocal(k, null));
   location.reload();
 });
 $('actualizar').addEventListener('click', async () => { await cargar(); });
@@ -533,7 +589,7 @@ const porId = (id) => D.tareas.find(t => t.id === id);
 const numId = (id) => Number(String(id || '').replace(/\D/g, '')) || 0;
 const fotosDe = (id) => D.fotos.filter(f => f.id_tarea === id).sort((a, b) => numId(b.id) - numId(a.id));   // la última, primero
 const idDrive = (url) => (/\/file\/d\/([A-Za-z0-9_-]+)\//.exec(url || '') || [])[1] || '';
-const urlArchivo = (url) => idDrive(url) ? API_URL + '/archivo?id=' + idDrive(url) + '&t=' + encodeURIComponent(S.token) : '';
+const urlArchivo = (url) => idDrive(url) ? API_URL + '/archivo?id=' + idDrive(url) + '&t=' + encodeURIComponent(S.token_archivos || S.token) : '';
 const enFiltro = (t) => FILTRO === TODAS || t.obra === FILTRO;
 const abiertaT = (t) => !t.cerrada;
 
@@ -562,6 +618,15 @@ const ordenPendientes = (a, b) => { const pa = a.plazo || '9999', pb = b.plazo |
 const ordenCerradas = (a, b) => String(b.fecha_cierre).localeCompare(String(a.fecha_cierre)) || String(b.actualizado).localeCompare(String(a.actualizado));
 
 // ─── PINTAR ─────────────────────────────────────────────────────────
+// Marcar otra tarea, filtrar o añadir una foto repinta las tarjetas: lo que se esté cambiando en la abierta sigue en EDICION.
+// Antes de cerrarla, si hay algo sin guardar, se pregunta.
+function descartarEdicion() {
+  const t = EDICION && porId(EDICION.id);
+  if (t && Object.keys(EDICION.campos).some(k => String(EDICION.campos[k]).trim() !== String(t[k] || '').trim()) &&
+    !confirm('Hay cambios sin guardar. ¿Descartarlos?')) return false;
+  EDICION = null;
+  return true;
+}
 function pintar() {
   pintarFiltros();
   const enCal = VISTA === 'cal', enLista = VISTA === 'lista';
@@ -825,7 +890,7 @@ function pintarModal() {
     `<button type="button" class="modal-cerrar" data-accion="cerrar-modal" aria-label="Cerrar">×</button></div>` + tarjeta(t);
   if (!estaba) $('modal-caja').querySelector('.modal-cerrar').focus();
 }
-function cerrarModal() { ABIERTA = null; pintar(); }
+function cerrarModal() { if (!descartarEdicion()) return; ABIERTA = null; pintar(); }
 
 function pintarFiltros() {
   const abiertasDe = (o) => D.tareas.filter(t => abiertaT(t) && (o === TODAS || t.obra === o)).length;
@@ -881,14 +946,15 @@ function tarjeta(t) {
 function cuerpoAbierto(t, fotos) {
   const id = esc(t.id);
   const esTarea = t.tipo === 'Tarea';
+  const v = EDICION && EDICION.id === t.id ? Object.assign({}, t, EDICION.campos) : t;   // con lo que está sin guardar
   const opciones = D.obras.concat(D.obras.indexOf(t.obra) === -1 ? [t.obra] : [])
-    .map(o => `<option${o === t.obra ? ' selected' : ''}>${esc(o)}</option>`).join('');
+    .map(o => `<option${o === v.obra ? ' selected' : ''}>${esc(o)}</option>`).join('');
   return `${fotos.length ? deslizante(t, fotos) : ''}
     <form class="tj-form" data-id="${id}" novalidate>
-      <div class="campo"><label class="etq" for="e-texto-${id}">Texto</label><textarea class="ctrl" id="e-texto-${id}" name="texto" maxlength="4000">${esc(t.texto)}</textarea></div>
+      <div class="campo"><label class="etq" for="e-texto-${id}">Texto</label><textarea class="ctrl" id="e-texto-${id}" name="texto" maxlength="4000">${esc(v.texto)}</textarea></div>
       <div class="dos-campos">
         <div class="campo"><label class="etq" for="e-obra-${id}">Obra</label><select class="ctrl" id="e-obra-${id}" name="obra">${opciones}</select></div>
-        ${esTarea ? `<div class="campo"><label class="etq" for="e-plazo-${id}">Plazo</label><input type="date" class="ctrl" id="e-plazo-${id}" name="plazo" value="${esc(t.plazo)}"></div>` : '<div></div>'}
+        ${esTarea ? `<div class="campo"><label class="etq" for="e-plazo-${id}">Plazo</label><input type="date" class="ctrl" id="e-plazo-${id}" name="plazo" value="${esc(v.plazo)}"></div>` : '<div></div>'}
       </div>
       <div class="tj-fotos-acc">
         <button type="button" class="btn-foto" data-accion="camara" data-dest="${id}">${ICONO_CAMARA}Cámara</button>
@@ -977,7 +1043,15 @@ $('f-nueva').addEventListener('submit', async (e) => {
   if (!subida.ok) { btn.disabled = false; btn.textContent = 'Guardar'; err.textContent = textoError(subida); pintarFotosNueva(); return; }
   btn.textContent = 'Guardando…';
   const plazoNuevo = TIPO_NUEVA === 'Tarea' ? $('n-plazo').value : '';
-  const r = await api('crear', { tipo: TIPO_NUEVA, obra: $('n-obra').value, texto, plazo: plazoNuevo, fotos: subida.urls });
+  const nueva = { tipo: TIPO_NUEVA, obra: $('n-obra').value, texto: texto.replace(/[ \t]+\n/g, '\n'), plazo: plazoNuevo };
+  const habia = new Set(D.tareas.map(t => t.id));
+  let r = await api('crear', Object.assign({ fotos: subida.urls }, nueva));
+  if (r.motivo === 'red') {
+    // La conexión se ha cortado: puede haberse guardado igualmente. Se mira, para no apuntarla dos veces
+    const d = await api('datos');
+    if (d.ok && d.tareas.some(t => !habia.has(t.id) && Object.keys(nueva).every(k => (t[k] || '') === nueva[k]))) r = { ok: true };
+    else if (!d.ok) r.detalle = 'Sin conexión: no se sabe si se ha guardado. Cuando vuelva, pulsa «Actualizar» y míralo antes de repetirlo.';
+  }
   btn.disabled = false; btn.textContent = 'Guardar';
   if (!r.ok) { err.textContent = textoError(r); return; }
   $('n-texto').value = '';
@@ -1069,6 +1143,7 @@ async function fotosElegidas(files) {
 
 // ─── ACCIONES SOBRE UNA TARJETA ─────────────────────────────────────
 function abrir(id) {
+  if (!descartarEdicion()) return;
   ABIERTA = ABIERTA === id ? null : id;
   pintar();
   if (ABIERTA) {
@@ -1080,6 +1155,7 @@ function abrir(id) {
 async function marcarHecha(id, hecha, chk) {
   const t = porId(id);
   if (!t) return;
+  if (ABIERTA === id && !descartarEdicion()) { pintar(); return; }
   // Se ve al momento; si el servidor no lo guarda, vuelve como estaba
   const antes = { cerrada: t.cerrada, fecha_cierre: t.fecha_cierre };
   t.cerrada = hecha;
@@ -1103,12 +1179,13 @@ async function guardarEdicion(form) {
   if (texto !== t.texto) cambios.texto = texto;
   if (form.elements.obra.value !== t.obra) cambios.obra = form.elements.obra.value;
   if (form.elements.plazo && form.elements.plazo.value !== (t.plazo || '')) cambios.plazo = form.elements.plazo.value;
-  if (!Object.keys(cambios).length) { ABIERTA = null; pintar(); return; }
+  if (!Object.keys(cambios).length) { EDICION = null; ABIERTA = null; pintar(); return; }
   const btn = form.querySelector('[type="submit"]');
   btn.disabled = true;
   const r = await api('editar', { id, cambios });
   btn.disabled = false;
   if (!r.ok) { err.textContent = textoError(r); return; }
+  EDICION = null;
   ABIERTA = null;
   await cargar();
 }
@@ -1120,6 +1197,7 @@ async function accionTarjeta(accion, id, el) {
   const err = form && form.querySelector('.error');
   let r;
   if (accion === 'mover') {
+    if (!descartarEdicion()) return;
     r = await api('editar', { id, cambios: { tipo: t.tipo === 'Tarea' ? 'Nota' : 'Tarea' } });
   } else if (accion === 'borrar') {
     if (!confirm('¿Borrar esto?' + (t.texto ? '\n\n«' + t.texto.slice(0, 120) + (t.texto.length > 120 ? '…' : '') + '»' : '') + '\n\nSe puede deshacer justo después.')) return;
@@ -1132,7 +1210,7 @@ async function accionTarjeta(accion, id, el) {
     if (r.ok) DESL[id] = Math.max(0, (DESL[id] || 0) - 1);
   } else return;
   if (!r.ok) { if (err) err.textContent = textoError(r); else avisoError(textoError(r)); return; }
-  if (accion !== 'quitar-foto') ABIERTA = null;
+  if (accion !== 'quitar-foto') { ABIERTA = null; EDICION = null; }
   await cargar();
 }
 
@@ -1141,6 +1219,7 @@ $('app').addEventListener('click', async (e) => {
   if (e.target.id === 'modal') { cerrarModal(); return; }   // pulsar fuera de la ventana la cierra
   const vista = e.target.closest('[data-vista]');
   if (vista) {
+    if (!descartarEdicion()) return;
     VISTA = vista.dataset.vista;
     if (VISTA !== 'hist') guardarLocal(CLAVE_VISTA, VISTA);   // el historial no se queda como vista al volver a entrar
     ABIERTA = null;
@@ -1172,7 +1251,7 @@ $('app').addEventListener('click', async (e) => {
     return;
   }
   const ver = e.target.closest('[data-ver]');
-  if (ver) { VER[ver.dataset.ver] = ver.dataset.valor; ABIERTA = null; pintar(); return; }
+  if (ver) { if (!descartarEdicion()) return; VER[ver.dataset.ver] = ver.dataset.valor; ABIERTA = null; pintar(); return; }
   const col = e.target.closest('[data-col]');
   if (col) { COL = col.dataset.col; pintar(); return; }
   const tipo = e.target.closest('#n-tipo [data-tipo]');
@@ -1194,6 +1273,12 @@ $('app').addEventListener('click', async (e) => {
   if (tj && !e.target.closest('form, a, button, input, label, select, textarea, .desl, .modal')) abrir(tj.dataset.id);
 });
 
+$('app').addEventListener('input', (e) => {
+  const form = e.target.name && e.target.closest('.tj-form');
+  if (!form) return;
+  if (!EDICION || EDICION.id !== form.dataset.id) EDICION = { id: form.dataset.id, campos: {} };
+  EDICION.campos[e.target.name] = e.target.value;
+});
 $('app').addEventListener('change', (e) => {
   const chk = e.target.closest('[data-hecha]');
   if (chk) marcarHecha(chk.dataset.hecha, chk.checked, chk);
@@ -1210,7 +1295,7 @@ $('app').addEventListener('keydown', (e) => {
   // Ctrl + Intro guarda también al editar; Esc cierra la tarjeta; flechas, en el deslizante
   const form = e.target.closest('.tj-form');
   if (form && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); guardarEdicion(form); return; }
-  if (e.key === 'Escape' && ABIERTA && (e.target.closest('.tj') || e.target.closest('.modal'))) { ABIERTA = null; pintar(); return; }
+  if (e.key === 'Escape' && ABIERTA && (e.target.closest('.tj') || e.target.closest('.modal'))) { if (!descartarEdicion()) return; ABIERTA = null; pintar(); return; }
   // Un día del calendario con el teclado: Intro o espacio, como pulsarlo
   const diaT = e.target.matches && e.target.matches('#mcal [data-dia]') ? e.target : null;
   if (diaT && (e.key === 'Enter' || e.key === ' ')) {
