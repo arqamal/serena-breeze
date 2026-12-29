@@ -138,6 +138,7 @@
   .tema-card .form-footer { margin-top: 20px; padding-top: 20px; justify-content: space-between; align-items: center; }
   .tema-guardado-msg { font-family: 'Roboto', sans-serif; font-size: 11px; color: #2d7a2d; letter-spacing: .5px; text-transform: uppercase; opacity: 0; transition: opacity .3s; }
   .tema-guardado-msg.show { opacity: 1; }
+  .tema-guardado-msg.sin-guardar { opacity: 1; color: #B45309; }
   .tema-card.saliendo { opacity: 0; transform: translateY(-6px); transition: all .3s; }
 
   #historico-lista { border-top: 1px solid var(--border); }
@@ -432,7 +433,8 @@
 // (procesar_transcripcion, listar_propuestas, aceptar_propuestas,
 // descartar_propuesta).
 // REUNIONES_ACTA_URL: Apps Script — SOLO generar_acta_manual, porque envía
-// Gmail y genera el PDF, algo que un Worker no puede hacer.
+// Gmail y genera el PDF, algo que un Worker no puede hacer. Se le manda el
+// token de la sesión y él lo comprueba en el Worker antes de enviar nada.
 const REUNIONES_URL = 'https://reuniones-worker.arquitectura-90b.workers.dev';
 const REUNIONES_ACTA_URL = 'https://script.google.com/macros/s/AKfycbyYwl0UdmNAgjUatzEP8_D0Yf3oa19SJrEqR6dkamGbhYldBgFRGSuQ4NWrXLlzV0PnRA/exec';
 // Clave PROPIA, no "amal_token" — el token del Worker no es compatible con
@@ -445,9 +447,9 @@ const OBRAS_ORDEN = ['1SV', '2SV', '1SB', '2SB', '3SB', '4SB', 'General'];
 const PRIORIDAD_RANK = { 'Alta': 0, 'Media': 1, 'Baja': 2 };
 const MAX_CARACTERES_TRANSCRIPCION = 400000;
 
-let SESSION_USUARIO = null;              // usuario de login — para generar_acta_manual (Apps Script)
+let SESSION_USUARIO = null;              // usuario de login
 let SESSION_NOMBRE = null;               // nombre para mostrar y para el acta/email
-let SESSION_TOKEN = null;                // token del Worker — va en cada llamada a REUNIONES_URL
+let SESSION_TOKEN = null;                // token del Worker — va en cada llamada a los dos backends
 let SESSION_REUNIONES_EDITA_ACTA = false; // si puede entrar en las pestañas Reunión y Transcripción
 
 // Valor seleccionado en cada grupo de botones del formulario
@@ -600,14 +602,13 @@ document.addEventListener('DOMContentLoaded', () => {
       descripcion: document.getElementById('descripcion').value.trim(),
       prioridad: btnGroupValues.prioridad,
       requiereDecision: btnGroupValues.requiereDecision,
-      nombre: SESSION_NOMBRE,
       token: SESSION_TOKEN
     };
 
     try {
       const res = await fetch(REUNIONES_URL, { method: 'POST', body: JSON.stringify(payload) });
       const data = await res.json();
-      if (!data.ok) throw new Error(data.error || data.motivo || 'Error desconocido');
+      if (!data.ok) throw new Error(motivoTexto(data));
 
       document.getElementById('sendingOverlay').classList.remove('active');
       document.getElementById('temaForm').style.display = 'none';
@@ -653,6 +654,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── VISTA REUNIÓN ────────────────────────────────────────
   let temasActuales = [];       // último resultado de listar_temas, para filtrar sin recargar
+  // Lo escrito en una tarjeta y aún sin guardar (id_tema → campos). Al filtrar,
+  // recargar o cambiar de pestaña las tarjetas se vuelven a pintar: sin esto se
+  // perdía lo que se estuviera escribiendo.
+  const borradores = new Map();
   const filtroAreas = new Set();
   const filtroObras = new Set();
   const filtroPrioridades = new Set();
@@ -665,7 +670,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnGenerarActa').addEventListener('click', generarActaManual);
 
   async function generarActaManual() {
-    if (!confirm('¿Generar y enviar el acta de hoy? Incluye los temas actualizados hoy y se envía a los destinatarios reales del equipo — no es una prueba.')) return;
+    const aviso = borradores.size ? '\n\nHay ' + borradores.size + (borradores.size === 1 ? ' tema' : ' temas') + ' con cambios sin guardar: esos cambios no entrarán en el acta.' : '';
+    if (!confirm('¿Generar y enviar el acta de hoy? Incluye los temas actualizados hoy y se envía a los destinatarios reales del equipo — no es una prueba.' + aviso)) return;
 
     const btn = document.getElementById('btnGenerarActa');
     btn.disabled = true;
@@ -674,14 +680,14 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch(REUNIONES_ACTA_URL, {
         method: 'POST',
-        body: JSON.stringify({ accion: 'generar_acta_manual', usuario: SESSION_USUARIO })
+        body: JSON.stringify({ accion: 'generar_acta_manual', usuario: SESSION_USUARIO, token: SESSION_TOKEN })
       });
       const data = await res.json();
       if (!data.ok) {
         if (data.motivo === 'sin_temas_hoy') {
           alert('No hay temas actualizados hoy — no se ha enviado ningún acta.');
         } else {
-          throw new Error(data.motivo || data.error || 'Error desconocido');
+          throw new Error(motivoTexto(data));
         }
       } else {
         alert('Acta generada y enviada.');
@@ -775,7 +781,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const data = await res.json();
       loading.style.display = 'none';
-      if (!data.ok) throw new Error(data.motivo || 'Error desconocido');
+      if (!data.ok) throw new Error(motivoTexto(data));
 
       temasActuales = data.temas || [];
       actualizarFiltroObras(temasActuales);
@@ -812,7 +818,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function leerCamposTema(card) {
+    return {
+      decision: card.querySelector('.campo-decision').value.trim(),
+      responsable: card.querySelector('.campo-responsable').value.trim(),
+      fechaObjetivo: card.querySelector('.campo-fecha').value,
+      estado: card.querySelector('.campo-seguimiento-toggle').checked ? 'En seguimiento' : 'Tratado en reunión'
+    };
+  }
+
+  function marcarSinGuardar(card, si) {
+    const msg = card.querySelector('.tema-guardado-msg');
+    msg.classList.remove('show');
+    msg.classList.toggle('sin-guardar', si);
+    msg.textContent = si ? 'Sin guardar' : 'Guardado ✓';
+  }
+
   function crearTarjetaTema(t) {
+    const campos = borradores.get(t.id_tema) || t;
     const card = document.createElement('div');
     card.className = 'tema-card' + (t.estado === 'En seguimiento' ? ' seguimiento' : '');
     card.dataset.id = t.id_tema;
@@ -833,22 +856,22 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="form-row">
         <div class="fgroup">
           <label class="flabel">Decisión</label>
-          <textarea class="finput campo-decision" placeholder="¿Qué se decide sobre este tema?">${escapeHtml(t.decision || '')}</textarea>
+          <textarea class="finput campo-decision" placeholder="¿Qué se decide sobre este tema?">${escapeHtml(campos.decision || '')}</textarea>
         </div>
         <div class="form-row-split">
           <div class="fgroup">
             <label class="flabel">Responsable</label>
-            <input class="finput campo-responsable" type="text" value="${escapeAttr(t.responsable || '')}" placeholder="¿Quién lo lleva?">
+            <input class="finput campo-responsable" type="text" value="${escapeAttr(campos.responsable || '')}" placeholder="¿Quién lo lleva?">
           </div>
           <div class="fgroup">
             <label class="flabel">Fecha objetivo</label>
-            <input class="finput campo-fecha" type="date" value="${escapeAttr(t.fechaObjetivo || '')}">
+            <input class="finput campo-fecha" type="date" value="${escapeAttr(campos.fechaObjetivo || '')}">
           </div>
         </div>
         <div class="fgroup">
           <label class="flabel">Estado</label>
           <label class="check-seguimiento">
-            <input type="checkbox" class="campo-seguimiento-toggle"${t.estado === 'En seguimiento' ? ' checked' : ''}>
+            <input type="checkbox" class="campo-seguimiento-toggle"${campos.estado === 'En seguimiento' ? ' checked' : ''}>
             <span class="check-box"></span>
             En seguimiento
           </label>
@@ -866,6 +889,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     card.querySelector('.btn-guardar-tema').addEventListener('click', () => guardarTema(card, t));
     card.querySelector('.btn-eliminar-tema').addEventListener('click', () => eliminarTema(card));
+    card.addEventListener('input', () => {
+      borradores.set(t.id_tema, leerCamposTema(card));
+      marcarSinGuardar(card, true);
+    });
+    if (borradores.has(t.id_tema)) marcarSinGuardar(card, true);
 
     return card;
   }
@@ -882,8 +910,9 @@ document.addEventListener('DOMContentLoaded', () => {
     })
       .then(r => r.json())
       .then(data => {
-        if (!data.ok) throw new Error(data.motivo || data.error || 'Error desconocido');
+        if (!data.ok) throw new Error(motivoTexto(data));
         temasActuales = temasActuales.filter(x => x.id_tema !== card.dataset.id);
+        borradores.delete(card.dataset.id);
         card.classList.add('saliendo');
         setTimeout(() => { card.remove(); sendHeight(); }, 300);
       })
@@ -897,29 +926,25 @@ document.addEventListener('DOMContentLoaded', () => {
   async function guardarTema(card, temaOriginal) {
     const btn = card.querySelector('.btn-guardar-tema');
     const msg = card.querySelector('.tema-guardado-msg');
-    const enSeguimiento = card.querySelector('.campo-seguimiento-toggle').checked;
-    const estado = enSeguimiento ? 'En seguimiento' : 'Tratado en reunión';
-
-    const payload = {
-      accion: 'guardar_acta',
-      id_tema: card.dataset.id,
-      decision: card.querySelector('.campo-decision').value.trim(),
-      responsable: card.querySelector('.campo-responsable').value.trim(),
-      fechaObjetivo: card.querySelector('.campo-fecha').value,
-      estado: estado,
-      token: SESSION_TOKEN
-    };
+    const campos = leerCamposTema(card);
+    const estado = campos.estado;
+    const payload = { accion: 'guardar_acta', id_tema: card.dataset.id, ...campos, token: SESSION_TOKEN };
 
     btn.disabled = true;
     btn.textContent = 'Guardando…';
-    msg.classList.remove('show');
 
     try {
       const res = await fetch(REUNIONES_URL, { method: 'POST', body: JSON.stringify(payload) });
       const data = await res.json();
-      if (!data.ok) throw new Error(data.motivo || data.error || 'Error desconocido');
+      if (!data.ok) throw new Error(motivoTexto(data));
+
+      // Si se ha seguido escribiendo mientras guardaba, eso sigue sin guardar.
+      const cambio = JSON.stringify(leerCamposTema(card)) !== JSON.stringify(campos);
+      if (!cambio) borradores.delete(card.dataset.id);
+      Object.assign(temaOriginal, campos); // para que al filtrar no reaparezca lo anterior
 
       if (estado === 'Tratado en reunión') {
+        borradores.delete(card.dataset.id);
         temasActuales = temasActuales.filter(x => x.id_tema !== card.dataset.id);
         card.classList.add('saliendo');
         setTimeout(() => {
@@ -927,7 +952,8 @@ document.addEventListener('DOMContentLoaded', () => {
           sendHeight();
         }, 300);
       } else {
-        msg.classList.add('show');
+        marcarSinGuardar(card, cambio);
+        if (!cambio) msg.classList.add('show');
         btn.disabled = false;
         btn.textContent = 'Guardar';
         setTimeout(() => msg.classList.remove('show'), 2000);
@@ -965,10 +991,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('panel-historico').style.display = 'none';
     document.getElementById('panel-temas').style.display = 'block';
     document.getElementById('btnHistorico').classList.remove('activo-historico');
+    if (hayReabiertos) { hayReabiertos = false; cargarTemas(); } // para que salga lo que se ha vuelto a abrir
     sendHeight();
   }
 
   let historicoOffset = 0;
+  let hayReabiertos = false;
   const HISTORICO_PAGINA = 25;
 
   async function cargarHistorico(reiniciar) {
@@ -988,7 +1016,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const data = await res.json();
       loading.style.display = 'none';
-      if (!data.ok) throw new Error(data.motivo || 'Error desconocido');
+      if (!data.ok) throw new Error(motivoTexto(data));
 
       const temas = data.temas || [];
       if (temas.length === 0 && historicoOffset === 0) {
@@ -1061,11 +1089,11 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ accion: 'reabrir_tema', id_tema: card.dataset.id, token: SESSION_TOKEN })
       });
       const data = await res.json();
-      if (!data.ok) throw new Error(data.motivo || data.error || 'Error desconocido');
+      if (!data.ok) throw new Error(motivoTexto(data));
 
       card.classList.add('saliendo');
       setTimeout(() => { card.remove(); sendHeight(); }, 300);
-      temasActuales = []; // fuerza a recargar la lista de temas la próxima vez que se entre en Reunión
+      hayReabiertos = true; // volverDeHistorico recarga la lista de temas
     } catch (err) {
       btn.disabled = false;
       btn.textContent = 'Volver a tratar';
@@ -1091,7 +1119,10 @@ document.addEventListener('DOMContentLoaded', () => {
     ya_revisada: 'Esta propuesta ya se había aceptado o descartado (¿otra pestaña abierta?).',
     tema_no_encontrado: 'El tema del orden del día ya no existe (se borró).',
     tema_vacio: 'El título del tema nuevo no puede estar vacío.',
-    estado_invalido: 'Estado no válido.'
+    estado_invalido: 'Estado no válido.',
+    no_encontrado: 'El tema ya no existe (se borró).',
+    campos_incompletos: 'Faltan campos obligatorios.',
+    sesion_no_comprobada: 'No se ha podido comprobar tu sesión. Espera un minuto y vuelve a intentarlo.'
   };
   const motivoTexto = (data) => MOTIVOS_TX[data.motivo] || data.detalle || data.motivo || 'Error desconocido';
 
@@ -1561,7 +1592,6 @@ document.addEventListener('DOMContentLoaded', () => {
           b.disabled = false; b.textContent = 'Aceptar';
         }
       });
-      temasActuales = []; // la pestaña Reunión recarga al entrar
       if (fallos.length) alert('Algunas propuestas no se guardaron:\n\n' + fallos.join('\n'));
     } catch (err) {
       botones.forEach(b => { b.disabled = false; b.textContent = 'Aceptar'; });
@@ -1609,12 +1639,12 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch(REUNIONES_ACTA_URL, {
         method: 'POST',
-        body: JSON.stringify({ accion: 'generar_acta_manual', usuario: SESSION_USUARIO, fecha: fecha })
+        body: JSON.stringify({ accion: 'generar_acta_manual', usuario: SESSION_USUARIO, token: SESSION_TOKEN, fecha: fecha })
       });
       const data = await res.json();
       if (!data.ok) {
         if (data.motivo === 'sin_temas_hoy') alert('No hay temas guardados con fecha ' + isoADisplay(fecha) + ' — no se ha enviado ningún acta.');
-        else throw new Error(data.motivo || data.error || 'Error desconocido');
+        else throw new Error(motivoTexto(data));
       } else {
         alert('Acta del ' + isoADisplay(fecha) + ' generada y enviada.');
       }
