@@ -196,7 +196,8 @@
   .login-input:focus { border-color: var(--black); }
   .login-btn { width: 100%; margin-top: 8px; font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; background: var(--black); color: white; border: none; padding: 14px; cursor: pointer; }
   .login-btn:disabled { opacity: .55; cursor: default; }
-  .login-error { font-size: 12px; color: var(--err); margin-top: 14px; text-align: center; display: none; }
+  .login-error { font-size: 12px; color: var(--err); margin-top: 14px; text-align: center; display: none; line-height: 1.5; }
+  .login-error.info { color: var(--text); font-size: 13px; }
 
   #app-wrapper { display: none; }
   .oculto { display: none !important; }
@@ -217,6 +218,12 @@
     .hist-table th:nth-child(3), .hist-table td:nth-child(3) { display: none; }
     .tabla-envio th:nth-child(4), .tabla-envio td:nth-child(4) { display: none; }
     .tabla-envio th:nth-child(3), .tabla-envio td:nth-child(3) { display: table-cell; }
+    .tabla-envio th, .tabla-envio td { padding-left: 4px; padding-right: 4px; }
+    .tabla-envio th { letter-spacing: 1px; }
+    .tabla-envio .chk { width: 26px; }
+    #a-tabla { display: block; overflow-x: auto; }
+    #a-tabla th:nth-child(3), #a-tabla td:nth-child(3) { display: table-cell; }
+    #vista-hist .form-grid, #vista-admin .form-grid { grid-template-columns: 1fr !important; }
     .vivienda-head { flex-wrap: wrap; padding: 12px 14px; }
     .vivienda-meta { flex-wrap: wrap; }
     .vivienda-body { padding: 4px 14px 14px; }
@@ -427,7 +434,7 @@ const MAX_FIRMA = 48000;
 // ─── ESTADO ─────────────────────────────────────────────────────────
 let TARIFA = 0.26, DESTINATARIO = '', EMPRESA = 'AMAL Real Estate, S.L.';
 let HOY = '';                 // aaaa-mm-dd de Madrid (lo da el servidor)
-let USUARIO = '', NOMBRE_LOGIN = '', ES_ADMIN = false;
+let USUARIO = '', NOMBRE_LOGIN = '', ES_ADMIN = false, SESION_CADUCADA = false;
 let PERFIL = { trabajador: '', nif: '' };
 let FIRMA = '';               // data URL PNG de la firma guardada ('' si no hay)
 let VIAJES = [];              // { id, fecha, origen, destino, motivo, km_ida, km, estado, envio, importe, editable }
@@ -454,13 +461,14 @@ function doLogin() {
         if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token);
         entrarApp(data);
       } else {
+        errorEl.className = 'login-error';
         errorEl.textContent = data.motivo === 'sin_acceso' ? 'Tu usuario no tiene acceso a la herramienta de kilometraje.'
           : data.motivo === 'credenciales' ? 'Usuario o contraseña incorrectos'
           : 'Error del servidor: ' + (data.error || data.motivo || 'respuesta inesperada');
         errorEl.style.display = 'block';
       }
     })
-    .catch(() => { errorEl.textContent = 'No se pudo comprobar el acceso. Inténtalo de nuevo.'; errorEl.style.display = 'block'; })
+    .catch(() => { errorEl.className = 'login-error'; errorEl.textContent = 'No se pudo comprobar el acceso. Inténtalo de nuevo.'; errorEl.style.display = 'block'; })
     .finally(() => { btn.disabled = false; btn.textContent = 'Acceder →'; });
 }
 function intentarSesionGuardada() {
@@ -469,18 +477,35 @@ function intentarSesionGuardada() {
   return fetch(BACKEND, { method: 'POST', body: JSON.stringify({ accion: 'login', token }) })
     .then(r => r.json())
     .then(data => {
-      if (!data.ok) { localStorage.removeItem(CLAVE_TOKEN_SESION); return null; }
+      if (!data.ok && data.motivo) { localStorage.removeItem(CLAVE_TOKEN_SESION); return null; }
+      if (!data.ok) throw new Error(data.error);                   // fallo del servidor: la sesión puede seguir valiendo
       if (data.token) localStorage.setItem(CLAVE_TOKEN_SESION, data.token);
       return data;
     })
-    .catch(() => null);
+    .catch(() => { avisoEntrada('No hay conexión con el servidor. Tu sesión sigue guardada: <button class="enlace" onclick="location.reload()">Reintentar</button>'); return null; });
 }
+// Aviso en la pantalla de entrada (no es un error del usuario)
+function avisoEntrada(html) { const e = el('login-error'); e.className = 'login-error info'; e.innerHTML = html; e.style.display = 'block'; }
 function entrarApp(data) {
+  // Vuelve a entrar con la sesión caducada: si es la misma persona, sigue donde estaba
+  const seguir = SESION_CADUCADA && data.usuario === USUARIO && HOY;
+  if (SESION_CADUCADA && !seguir) { location.reload(); return; }
+  SESION_CADUCADA = false;
   USUARIO = data.usuario || ''; NOMBRE_LOGIN = data.nombre || ''; ES_ADMIN = !!data.admin;
   el('login-screen').style.display = 'none';
   el('app-wrapper').style.display = 'block';
   el('tab-admin').classList.toggle('oculto', !ES_ADMIN);
-  cargarDatos();
+  el('login-pass').value = '';
+  if (!seguir) cargarDatos();
+}
+// La sesión dura 12 horas. Al caducar se pide la contraseña encima, sin recargar: no se pierde lo que se estaba escribiendo.
+function pedirEntrar() {
+  SESION_CADUCADA = true;
+  localStorage.removeItem(CLAVE_TOKEN_SESION);
+  el('login-user').value = USUARIO;
+  avisoEntrada('La sesión ha caducado. Vuelve a entrar: no se ha perdido lo que estabas haciendo.');
+  el('login-screen').style.display = 'flex';
+  el('login-pass').focus();
 }
 function cerrarSesion() { localStorage.removeItem(CLAVE_TOKEN_SESION); location.reload(); }
 
@@ -502,7 +527,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ─── COMUNICACIÓN CON EL BACKEND ────────────────────────────────────
 // Las peticiones van de una en una (también respeta el límite de 1 consulta/s de OpenStreetMap). Las que solo
-// leen se reintentan solas ante un fallo de red; las que cambian algo NO (podrían duplicar viajes o correos).
+// leen se reintentan solas ante un fallo de red; las que cambian algo NO (podrían duplicar viajes o correos): se vuelve a
+// leer la lista, para que se vea si llegó a hacerse antes de repetirlo.
 const ACCIONES_QUE_CAMBIAN = ['guardar', 'borrar', 'enviar', 'reenviar', 'firma'];
 let COLA = Promise.resolve();
 const esperar = ms => new Promise(r => setTimeout(r, ms));
@@ -518,10 +544,15 @@ function post(obj) {
   const reintentos = ACCIONES_QUE_CAMBIAN.includes(obj.accion) ? 0 : 2;
   const tarea = () => {
     obj.token = localStorage.getItem(CLAVE_TOKEN_SESION) || '';
-    return transporte(obj, reintentos).then(d => {
-      if (!d.ok && (d.motivo === 'sin_sesion' || d.motivo === 'sin_acceso')) {
+    const intento = transporte(obj, reintentos);
+    return (reintentos ? intento : intento.catch(comprobarSiSeHizo)).then(d => {
+      if (!d.ok && d.motivo === 'sin_sesion') {
+        pedirEntrar();
+        throw new Error('la sesión había caducado. Ya has vuelto a entrar: repítelo.');
+      }
+      if (!d.ok && d.motivo === 'sin_acceso') {
         localStorage.removeItem(CLAVE_TOKEN_SESION);
-        alert(d.motivo === 'sin_acceso' ? 'Tu usuario ya no tiene acceso a esta herramienta.' : 'La sesión ha caducado. Vuelve a entrar.');
+        alert('Tu usuario ya no tiene acceso a esta herramienta.');
         location.reload();
         return new Promise(() => {});
       }
@@ -531,6 +562,15 @@ function post(obj) {
   const p = COLA.then(tarea, tarea);
   COLA = p.catch(() => {});
   return p;
+}
+
+// Se ha cortado la conexión al guardar o enviar: puede haberse hecho igualmente.
+function comprobarSiSeHizo() {
+  return transporte({ accion: 'datos', token: localStorage.getItem(CLAVE_TOKEN_SESION) || '' }, 2).then(d => {
+    if (!d.ok) throw new Error();
+    aplicarListas(d); FIRMA = d.firma || ''; if (VISTA === 'firma') pintarFirmaGuardada();
+  }).then(() => { throw new Error('se cortó la conexión. La lista ya está al día: mira si llegó a hacerse antes de repetirlo.'); },
+    () => { throw new Error('se cortó la conexión y no se sabe si llegó a hacerse. Cuando vuelva, recarga la página y míralo antes de repetirlo.'); });
 }
 
 function cargarDatos() {
@@ -554,6 +594,11 @@ function cargarDatos() {
 }
 // Tras cualquier cambio el servidor devuelve las listas completas del usuario.
 function aplicarListas(d) {
+  if (d.recargar) {                                                // hecho, pero el servidor no pudo volver a leer la lista
+    post({ accion: 'datos' }).then(x => { if (!x.ok) throw new Error(); aplicarListas(x); })
+      .catch(() => aviso('Está hecho, pero no se ha podido actualizar la lista. Recarga la página.', ''));
+    return;
+  }
   if (d.viajes) VIAJES = d.viajes;
   if (d.liquidaciones) LIQ = d.liquidaciones;
   if (d.frecuentes) FREC = d.frecuentes;
@@ -811,7 +856,7 @@ function refrescarEditor() {
   el('kmt').value = km ? fmtNum(km) + ' km' : '';
   el('imp').value = km ? eur(r2(km * TARIFA)) : '';
   el('ed-fechas').textContent = n ? (ED.id ? 'Día: ' : 'Días: ') + ED.fechas.map(fechaCorta).join(', ') : 'Marca los días en que hiciste este viaje.';
-  el('ed-total').textContent = n && km ? plural(n, 'día', 'días') + ' · ' + fmtNum(r2(km * n)) + ' km · ' + eur(r2(km * TARIFA * n)) : '';
+  el('ed-total').textContent = n && km ? plural(n, 'día', 'días') + ' · ' + fmtNum(r2(km * n)) + ' km · ' + eur(r2(r2(km * TARIFA) * n)) : '';
   if (ED.calc && ED.calc !== sigViaje(ED)) setHint('Has cambiado el trayecto: vuelve a calcular los km.', 'warn');
   else if (ED.calc && ED.fuente === 'historial') setHint('', 'ok', 'Mismos km que ya se usan para esta ruta. <button class="enlace" onclick="calcularKm(false, true)">Recalcular con el mapa</button>');
   else if (ED.calc && ED.fuente === 'mapa') setHint('Calculado con el mapa (ruta más rápida). Puedes corregirlo a mano.', 'ok');
@@ -1292,7 +1337,8 @@ function pdfHistorial(i) {
 function reenviarCorreo(i, btn) {
   const l = LIQ[i]; if (!l) return;
   if (!window.jspdf) { aviso('No se ha podido cargar jsPDF.', 'err'); return; }
-  if (!confirm(`¿Reintentar el correo de la liquidación de ${mesTxt(l.mes)} (${eur(l.total)}) a ${l.enviado_a || DESTINATARIO}?`)) return;
+  if (l.firmado && !FIRMA) { aviso('Esta liquidación se envió firmada y ya no tienes firma guardada. Guárdala en «Mi firma» y vuelve a intentarlo.', 'err'); return; }
+  if (!confirm(`¿Reintentar el correo de la liquidación de ${mesTxt(l.mes)} (${eur(l.total)})? Se envía solo a quien no lo haya recibido.`)) return;
   btn.disabled = true; btn.textContent = 'Enviando…';
   let b64;
   try { b64 = construirPdf(ctxLiquidacion(l, FIRMA)).output('datauristring').split(',')[1]; }
