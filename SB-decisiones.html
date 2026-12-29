@@ -166,14 +166,22 @@
 
 <script>
 // ─── CONFIGURACIÓN ──────────────────────────────────────────────────
-// LOGIN_URL: login centralizado (AuthUsuarios.gs).
-// APP_URL: GeneradorDecisiones.gs — sigue guardando las decisiones, no toca usuarios.
+// LOGIN_URL: login común (Apps Script Authusuarios).
+// APP_URL: Apps Script «Decisiones de Obra». Guarda la decisión; antes comprueba
+// la sesión con el token que se le manda, y de ahí saca el usuario y su email.
 const LOGIN_URL = 'https://script.google.com/macros/s/AKfycbzC9AI5br9PbD6cwCN0ombsIE7HYdIK7Uz3QoGiSZ_QHVhz8FsGJLvfJfkU51DBbL4H/exec';
 const APP_URL = 'https://script.google.com/macros/s/AKfycbzwJbVWrpxVoUPOWhQwZ77Fi2vcBIS5h3zO3HkaALYOaFq2G539KQIo7fuiqf2ILVe3/exec';
 const CLAVE_TOKEN_SESION = 'amal_token'; // compartida entre TODAS las herramientas (mismo origen github.io)
 
+const TEXTO_SIN_ACCESO = 'Tu usuario no tiene acceso al registro de decisiones.';
+
 let SESSION_USER = null; // nombre del usuario conectado
 let SESSION_EMAIL = null; // email del usuario conectado
+
+// Se lee en cada envío: si se vuelve a entrar en otra pestaña, vale aquí.
+function tokenActual() {
+  try { return localStorage.getItem(CLAVE_TOKEN_SESION) || ''; } catch (e) { return ''; }
+}
 
 function intentarSesionGuardada() {
   const token = localStorage.getItem(CLAVE_TOKEN_SESION);
@@ -185,7 +193,15 @@ function intentarSesionGuardada() {
     .then(r => r.json())
     .then(data => {
       if (!data.ok) {
-        localStorage.removeItem(CLAVE_TOKEN_SESION);
+        // La sesión es común: si vale pero falta el permiso de esta herramienta,
+        // no se borra, para no echar al usuario de las demás.
+        if (data.motivo === 'sin_acceso') {
+          const errorEl = document.getElementById('login-error');
+          errorEl.textContent = TEXTO_SIN_ACCESO;
+          errorEl.style.display = 'block';
+        } else {
+          localStorage.removeItem(CLAVE_TOKEN_SESION);
+        }
         return false;
       }
       SESSION_USER = data.nombre || data.usuario;
@@ -237,7 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
           document.getElementById('app-wrapper').style.display = 'block';
           sendHeight();
         } else if (data.motivo === 'sin_acceso') {
-          errorEl.textContent = 'Tu usuario no tiene acceso al registro de decisiones.';
+          errorEl.textContent = TEXTO_SIN_ACCESO;
           errorEl.style.display = 'block';
         } else {
           errorEl.textContent = 'Usuario o contraseña incorrectos';
@@ -270,6 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const payload = {
       accion: 'guardar',
+      token: tokenActual(),
       obra: document.getElementById('obra').value,
       decision: document.getElementById('decision').value.trim(),
       usuario: SESSION_USER,
@@ -277,12 +294,21 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     try {
-      const res = await fetch(APP_URL, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error || 'Error desconocido');
+      let data;
+      try {
+        const res = await fetch(APP_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        data = await res.json();
+      } catch (_) {
+        throw new Error('Se ha cortado la conexión. Espera un momento y vuelve a enviarla.');
+      }
+      if (!data.ok) {
+        throw new Error(data.motivo === 'sin_sesion'
+          ? 'Tu sesión ha caducado. Abre esta misma página en otra pestaña, entra con tu usuario y vuelve aquí a pulsar «Enviar decisión». No se pierde lo que has escrito.'
+          : (data.error || 'Error desconocido'));
+      }
 
       document.getElementById('sendingOverlay').classList.remove('active');
       document.getElementById('decisionForm').style.display = 'none';
@@ -292,7 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       document.getElementById('sendingOverlay').classList.remove('active');
       document.getElementById('btnSubmit').disabled = false;
-      alert('No se pudo guardar la decisión. Inténtalo de nuevo.\n\n' + err.message);
+      alert('No se pudo guardar la decisión.\n\n' + err.message);
     }
   });
 
