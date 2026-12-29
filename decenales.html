@@ -275,7 +275,7 @@
       </div>
       <div class="field">
         <div class="flabel">Tasa total %</div>
-        <input type="text" inputmode="decimal" class="fval manual" id="q93" oninput="recalc()" onblur="formatField(this)" data-seccion="PARAMETROS_DECENAL" data-fila="0" data-col="1">
+        <input type="text" inputmode="decimal" class="fval manual" id="q93" data-decimales="todos" oninput="recalc()" onblur="formatField(this)" data-seccion="PARAMETROS_DECENAL" data-fila="0" data-col="1">
       </div>
       <div class="field">
         <div class="flabel">Tasas + IPS (€)</div>
@@ -377,7 +377,7 @@
     </div>
 
     <div class="subseccion">Totales decenal — provisional y definitivo</div>
-    <div class="sub-nota">Son dos totales distintos: la suma asegurada <b>provisional</b> (dato de la aseguradora) y la suma asegurada <b>definitiva</b> (calculada desde el PEM de cada elemento). El IPS+Tasas de la fila definitiva se estima proporcional al de la provisional según el peso de una suma sobre la otra. [Suponiendo]</div>
+    <div class="sub-nota">Son dos totales distintos: la suma asegurada <b>provisional</b> (dato de la aseguradora) y la suma asegurada <b>definitiva</b> (calculada desde el PEM de cada elemento). El IPS+Tasas de la fila definitiva se estima proporcional al de la provisional según el peso de una suma sobre la otra: es una estimación.</div>
     <div class="caja total">
       <div class="scroll-x">
         <table class="filas tabla-totales">
@@ -576,6 +576,9 @@ function entrarApp_(nombre) {
 
 function cerrarSesion() {
   localStorage.removeItem(TOKEN_KEY);
+  // Se olvida lo cargado: al volver a entrar se pide otra vez al Sheet.
+  ORDEN_PROMOS.forEach(c => { STATE[c] = initState(c); });
+  PROMO_ACTUAL = '1SB';
   document.getElementById('app-wrapper').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   document.getElementById('login-user').value = '';
@@ -597,10 +600,10 @@ window.addEventListener('load', () => {
 // Cuando el Worker responde token_invalido en una llamada de datos (sesión
 // caducada — 12 h — o secreto rotado), se vuelve al login con aviso en vez
 // de dejar la app abierta sin poder guardar nada.
-function sesionCaducada_() {
+function sesionCaducada_(motivo) {
   cerrarSesion();
   const err = document.getElementById('login-error');
-  err.textContent = 'La sesión ha caducado. Vuelve a entrar.';
+  err.textContent = motivo === 'sin_acceso' ? 'Tu usuario ya no tiene acceso a esta herramienta.' : 'La sesión ha caducado. Vuelve a entrar. Si estabas cambiando un dato, repítelo.';
   err.style.display = 'block';
 }
 </script>
@@ -679,7 +682,11 @@ async function llamarBackend_(payload, etiqueta) {
   // lee ni escribe nada sin él. (Con Apps Script no había esta protección.)
   const conToken = { token: localStorage.getItem(TOKEN_KEY) || '', ...payload };
   let ultimoError = null;
-  for (let intento = 1; intento <= REINTENTOS_BACKEND; intento++) {
+  // Insertar y borrar filas NO se reintentan: si la fila se creó y lo que se
+  // perdió fue la respuesta, repetir la duplicaría. Quien llama vuelve a
+  // cargar la promoción y enseña lo que hay de verdad en el Sheet.
+  const reintentos = /_fila$/.test(payload.accion) ? 1 : REINTENTOS_BACKEND;
+  for (let intento = 1; intento <= reintentos; intento++) {
     try {
       const r = await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(conToken) });
       const texto = await r.text();
@@ -689,11 +696,11 @@ async function llamarBackend_(payload, etiqueta) {
       } catch (e) {
         throw new Error('respuesta no-JSON (HTTP ' + r.status + '): ' + texto.slice(0, 80).replace(/\s+/g, ' '));
       }
-      if (res && res.motivo === 'token_invalido') { sesionCaducada_(); }
+      if (res && (res.motivo === 'token_invalido' || res.motivo === 'sin_acceso')) { sesionCaducada_(res.motivo); }
       return res; // JSON válido (ok:true u ok:false) → se devuelve sin reintentar
     } catch (err) {
       ultimoError = err;
-      if (intento < REINTENTOS_BACKEND) {
+      if (intento < reintentos) {
         const espera = ESPERA_REINTENTO_MS[intento - 1];
         console.warn('[decenales]', etiqueta, '→ intento', intento + '/' + REINTENTOS_BACKEND, 'falló (' + err.message + '), reintentando en', espera, 'ms…');
         await new Promise(res => setTimeout(res, espera));
@@ -719,19 +726,21 @@ function encolarEscritura_(fn) {
 // Ejecuta una escritura y devuelve true/false. Los errores se muestran en
 // pantalla; ninguna escritura falla en silencio.
 async function escribirBackend_(payload, etiqueta, descripcionError) {
+  const clave = payload.accion === 'guardar' ? etiqueta : 'filas ' + payload.promocion;
   try {
     const res = await llamarBackend_(payload, etiqueta);
     if (!res.ok) {
       console.warn('[decenales]', etiqueta, '→ el backend lo rechazó:', res.motivo || res.detalle);
-      mostrarErrorGuardado_(descripcionError + ': ' + (res.detalle || res.motivo || 'el backend lo rechazó') + '.');
+      const porque = { token_invalido: 'la sesión había caducado', sin_acceso: 'tu usuario ya no tiene acceso' }[res.motivo];
+      mostrarErrorGuardado_(descripcionError + ': ' + (porque || res.detalle || res.motivo || 'el backend lo rechazó') + '.', clave);
       return false;
     }
     console.log('[decenales]', etiqueta, '→ OK', res.celda || res.filaHoja || '');
-    ocultarErrorGuardado_();
+    ocultarErrorGuardado_(clave);
     return true;
   } catch (err) {
-    console.error('[decenales]', etiqueta, '→ falló tras', REINTENTOS_BACKEND, 'intentos:', err.message);
-    mostrarErrorGuardado_(descripcionError + ' tras ' + REINTENTOS_BACKEND + ' intentos (' + err.message + ').');
+    console.error('[decenales]', etiqueta, '→ falló:', err.message);
+    mostrarErrorGuardado_(descripcionError + ': no hay conexión con el servidor (' + err.message + ').', clave);
     return false;
   }
 }
@@ -783,14 +792,17 @@ async function resincronizarPromo_(promo) {
   STATE[promo].cargado = false;
   await cargarPromocionBackend_(promo);
 }
-function mostrarErrorGuardado_(mensaje) {
+// Un aviso por cada dato que no se ha guardado. Solo desaparece cuando ESE
+// dato se guarda bien: antes, el siguiente guardado bueno tapaba el aviso.
+const erroresGuardado_ = new Map();
+function pintarErroresGuardado_() {
   const el = document.getElementById('guardado-error');
-  if (el) { el.textContent = mensaje; el.style.display = 'block'; }
+  if (!el) return;
+  el.textContent = Array.from(erroresGuardado_.values()).join(' ');
+  el.style.display = erroresGuardado_.size ? 'block' : 'none';
 }
-function ocultarErrorGuardado_() {
-  const el = document.getElementById('guardado-error');
-  if (el) el.style.display = 'none';
-}
+function mostrarErrorGuardado_(mensaje, clave) { erroresGuardado_.set(clave || 'general', mensaje); pintarErroresGuardado_(); }
+function ocultarErrorGuardado_(clave) { erroresGuardado_.delete(clave); erroresGuardado_.delete('general'); pintarErroresGuardado_(); }
 // Delegado en document (fase de captura, porque blur no burbujea) para no
 // tener que repetir el guardado campo a campo: cualquier input con
 // data-seccion se guarda solo al perder el foco. data-tipo="texto" manda el
@@ -798,19 +810,54 @@ function ocultarErrorGuardado_() {
 document.addEventListener('blur', e => {
   const el = e.target;
   if (!el || !el.dataset || el.dataset.seccion === undefined) return;
+  // Si este dato no se pudo guardar antes, salir otra vez del campo lo reintenta.
+  const pendiente = erroresGuardado_.has('guardar ' + PROMO_ACTUAL + ' ' + el.dataset.seccion + '[' + Number(el.dataset.fila) + ',' + Number(el.dataset.col) + ']');
+  if (!haCambiado_(el) && !pendiente) return;
+  if (el.classList.contains('nombre') && !cambiarNombreElemento_(el)) return;
   const valor = el.dataset.tipo === 'texto' ? el.value : parseNum(el.value);
   guardarCampoBackend_(el.dataset.seccion, Number(el.dataset.fila), Number(el.dataset.col), valor);
 }, true);
+// Pasar por un campo sin tocarlo no debe escribir en el Sheet: la página puede
+// llevar horas abierta y pisaría con el dato viejo lo que otro acaba de poner.
+function haCambiado_(el) {
+  if (el.dataset.antes === undefined) return true;
+  const antes = el.dataset.antes; delete el.dataset.antes;
+  return el.classList.contains('nombre') || el.dataset.tipo === 'texto' ? el.value !== antes : parseNum(el.value) !== parseNum(antes);
+}
+// FASES y ENTRADAS guardan los elementos por su nombre. Si se cambia el nombre
+// de una villa, un bloque, la piscina o el sótano, hay que cambiarlo también
+// ahí: si no, al volver a cargar ese elemento desaparece de sus fases.
+function cambiarNombreElemento_(el) {
+  const st = STATE[PROMO_ACTUAL], i = Number(el.dataset.fila), sec = el.dataset.seccion;
+  const id = { VILLAS: 'v' + i, BLOQUES: 'b' + i, PISCINA: 'piscina', SOTANO: 'sotano' }[sec];
+  if (!id || !st.cargado) return true;
+  const actual = elementosActuales(st).find(x => x.id === id).nombre;
+  const nuevo = el.value.replace(/[,"<>]/g, ' ').replace(/\s+/g, ' ').trim(); // la coma separa los nombres en el Sheet
+  if (!nuevo || elementosActuales(st).some(x => x.id !== id && x.nombre === nuevo)) {
+    el.value = actual; recalc();
+    mostrarErrorGuardado_('No se ha cambiado el nombre de ' + actual + (nuevo ? ': ya hay otro elemento que se llama ' + nuevo + '.' : ': no puede quedar vacío.'));
+    return false;
+  }
+  el.value = nuevo;
+  if (sec === 'VILLAS') st.villaNombres[i] = nuevo; else if (sec === 'BLOQUES') st.bloqueNombres[i] = nuevo; else if (sec === 'PISCINA') st.piscinaNombre = nuevo; else st.sotanoNombre = nuevo;
+  st.fases.forEach((f, k) => { if (f.marcados.includes(id)) guardarCampoBackend_('FASES', k, 1, idsANombres_(f.marcados, st)); });
+  st.entradas.forEach((x, k) => { if (x.marcados.includes(id)) guardarCampoBackend_('ENTRADAS', k, 1, idsANombres_(x.marcados, st)); });
+  buildFasesHead(st); buildEntradasHead(st); recalc();
+  return true;
+}
 // Al entrar en un campo numérico (fval manual, no los de texto tipo nombre),
 // selecciona todo el contenido — si no, con "0,00" ya escrito, teclear
 // "458" se inserta a la izquierda del cursor y sale "4580,00" en vez de
 // reemplazarlo. focus tampoco burbujea, así que va en fase de captura igual que blur.
 document.addEventListener('focus', e => {
   const el = e.target;
+  if (el && el.tagName === 'INPUT' && el.type !== 'checkbox') el.dataset.antes = el.value;
   if (el && el.tagName === 'INPUT' && el.classList.contains('fval') && el.classList.contains('manual') && el.type === 'text') {
     el.select();
   }
 }, true);
+// Unas comillas en un nombre no deben romper la casilla.
+function esc_(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 function seedText(id, value) { const el = document.getElementById(id); if (el) el.value = value || ''; }
 
 // ═══════════════ ESTADO EN MEMORIA (se conserva al cambiar de pestaña) ═══════════════
@@ -924,7 +971,9 @@ function switchPromo(codigo) {
 // las 5 a la vez — usa exactamente las mismas fórmulas que recalc(), pero
 // leyendo de STATE en vez de inputs en pantalla.
 function calcularResumen(st) {
-  const c92 = st.villaPem.reduce((a, b) => a + b, 0) + st.bloquePem.reduce((a, b) => a + b, 0) + st.piscinaPem;
+  // Lo común a los bloques: la piscina y, si lo hay, el sótano (igual que en recalc()).
+  const comun = st.piscinaPem + (st.tieneSotano ? st.sotanoPem : 0);
+  const c92 = st.villaPem.reduce((a, b) => a + b, 0) + st.bloquePem.reduce((a, b) => a + b, 0) + comun;
   const t93 = (st.c93 * st.q93 / 100) + st.s93;
 
   const c0 = st.villaPem[0] || 0;
@@ -935,10 +984,10 @@ function calcularResumen(st) {
   const cb0 = st.bloquePem[0] || 0;
   const unid0 = st.bloqueUnidades[0] || 1;
   const totalUnidBloques = st.bloqueUnidades.reduce((a, b) => a + (b || 0), 0) || 1;
-  const dPiscina = c92 > 0 ? st.c93 * st.piscinaPem / c92 : 0;
+  const dComun = c92 > 0 ? st.c93 * comun / c92 : 0;
   const dBloque0 = c92 > 0 ? st.c93 * cb0 / c92 : 0;
-  const apartDecenal = (st.c93 > 0 ? dBloque0 * t93 / st.c93 : 0) / unid0 + (st.c93 > 0 ? (dPiscina * t93 / st.c93) / totalUnidBloques : 0);
-  const apartOct = (c92 > 0 ? cb0 * st.z93 / c92 : 0) / unid0 + (c92 > 0 ? (st.piscinaPem * st.z93 / c92) / totalUnidBloques : 0);
+  const apartDecenal = (st.c93 > 0 ? dBloque0 * t93 / st.c93 : 0) / unid0 + (st.c93 > 0 ? (dComun * t93 / st.c93) / totalUnidBloques : 0);
+  const apartOct = (c92 > 0 ? cb0 * st.z93 / c92 : 0) / unid0 + (c92 > 0 ? (comun * st.z93 / c92) / totalUnidBloques : 0);
 
   return {
     q93: st.q93,
@@ -971,7 +1020,7 @@ function renderComparativo() {
   volcarEstadoActualSiProcede_();
   const headHtml = '<th></th>' + ORDEN_PROMOS.map(c => {
     const aviso = !STATE[c].cargado ? ' ⚠️' : '';
-    return `<th>${c}${aviso} <span style="color:var(--slate-gray);font-weight:400;">(${fmtNum(STATE[c].q93)})</span></th>`;
+    return `<th>${c}${aviso} <span style="color:var(--slate-gray);font-weight:400;">(${fmtNumTodos(STATE[c].q93)})</span></th>`;
   }).join('');
   document.getElementById('comparativo-head-decenal').innerHTML = headHtml;
   document.getElementById('comparativo-head-oct').innerHTML = headHtml;
@@ -1062,7 +1111,7 @@ function renderPromo() {
   st.villaNombres.forEach((nombre, i) => {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><input class="nombre" id="v${i}-nombre" value="${nombre}" oninput="recalc()" data-seccion="VILLAS" data-fila="${i}" data-col="0" data-tipo="texto"></td>
+      <td><input class="nombre" id="v${i}-nombre" value="${esc_(nombre)}" oninput="recalc()" data-seccion="VILLAS" data-fila="${i}" data-col="0" data-tipo="texto"></td>
       <td><input type="text" inputmode="decimal" class="fval manual" id="v${i}-pem" oninput="recalc()" onblur="formatField(this)" data-seccion="VILLAS" data-fila="${i}" data-col="1"></td>`;
     pemVillasBody.appendChild(tr);
     seedField('v' + i + '-pem', st.villaPem[i]);
@@ -1081,7 +1130,7 @@ function renderPromo() {
           <colgroup><col class="col-nombre"><col class="col-pem"><col class="col-unid"></colgroup>
           <thead><tr><th>Bloque</th><th>PEM total (€)</th><th>Nº viviendas</th></tr></thead>
           <tbody><tr>
-            <td><input class="nombre" id="b${i}-nombre" value="${nombre}" oninput="recalc()" data-seccion="BLOQUES" data-fila="${i}" data-col="0" data-tipo="texto"></td>
+            <td><input class="nombre" id="b${i}-nombre" value="${esc_(nombre)}" oninput="recalc()" data-seccion="BLOQUES" data-fila="${i}" data-col="0" data-tipo="texto"></td>
             <td><input type="text" inputmode="decimal" class="fval manual" id="b${i}-pem" oninput="recalc()" onblur="formatField(this)" data-seccion="BLOQUES" data-fila="${i}" data-col="1"></td>
             <td><input type="text" inputmode="decimal" class="fval manual" id="b${i}-unid" oninput="recalc()" onblur="formatField(this)" data-seccion="BLOQUES" data-fila="${i}" data-col="2"></td>
           </tr></tbody>
@@ -1292,7 +1341,7 @@ function renderFases(st) {
       checks += `<td class="chk"><input type="checkbox" data-fase="${idx}" data-el="${e.id}" ${checked} onchange="onToggleFase(this)"></td>`;
     });
     tr.innerHTML = `
-      <td><input class="nombre" data-fase-nombre="${idx}" value="${fase.nombre}" oninput="onNombreFase(this)" onblur="guardarCampoBackend_('FASES', ${idx}, 0, this.value)"></td>
+      <td><input class="nombre" data-fase-nombre="${idx}" value="${esc_(fase.nombre)}" oninput="onNombreFase(this)" onblur="if (haCambiado_(this)) guardarCampoBackend_('FASES', ${idx}, 0, this.value)"></td>
       ${checks}
       <td><div class="fval calc" id="fase-total-${idx}"></div></td>
       <td>${st.fases.length > 1 ? `<button class="btn-del" onclick="borrarFase(${idx})">✕</button>` : ''}</td>`;
@@ -1349,7 +1398,7 @@ function renderEntradas(st) {
       checks += `<td class="chk"><input type="checkbox" data-entrada="${idx}" data-el="${e.id}" ${checked} onchange="onToggleEntrada(this)"></td>`;
     });
     tr.innerHTML = `
-      <td><input class="nombre" data-entrada-nombre="${idx}" value="${entrada.nombre}" oninput="onNombreEntrada(this)" onblur="guardarCampoBackend_('ENTRADAS', ${idx}, 0, this.value)"></td>
+      <td><input class="nombre" data-entrada-nombre="${idx}" value="${esc_(entrada.nombre)}" oninput="onNombreEntrada(this)" onblur="if (haCambiado_(this)) guardarCampoBackend_('ENTRADAS', ${idx}, 0, this.value)"></td>
       ${checks}
       <td><div class="fval calc" id="entrada-cobertura-${idx}"></div></td>
       <td><div class="fval calc" id="entrada-prima-${idx}"></div></td>
@@ -1648,14 +1697,7 @@ function recalc() {
 }
 
 function iniciarApp() {
-  buildTabs();
-  renderPromo();
-  if (DATA_URL) {
-    mostrarErrorCarga_(PROMO_ACTUAL, 'cargando…');
-    cargarPromocionBackend_(PROMO_ACTUAL); // solo la pestaña con la que se abre — el resto, bajo demanda al entrar
-  } else {
-    mostrarErrorCarga_(PROMO_ACTUAL, 'DATA_URL no está configurado en el HTML');
-  }
+  switchPromo(PROMO_ACTUAL);
 }
 
 // Intenta traer cada promoción del Sheet vinculado (GeneradorDecenales.gs) —
@@ -1669,6 +1711,7 @@ function iniciarApp() {
 // queda en caché (STATE[codigo].cargado) para no repetirla.
 async function cargarPromocionBackend_(codigo) {
   STATE[codigo].cargando = true;
+  mostrarErrorCarga_(codigo, 'cargando…');
   const etiqueta = 'cargar ' + codigo;
   try {
     const res = await llamarBackend_({ accion: 'cargar', promocion: codigo }, etiqueta);
@@ -1701,7 +1744,7 @@ function mostrarErrorCarga_(codigo, motivo) {
     const el = document.getElementById('carga-error');
     if (el) {
       el.style.display = 'block';
-      el.textContent = 'No se han podido cargar los datos de ' + codigo + ' desde el Sheet (' + motivo + '). Sin backend no hay datos que mostrar — revisa WORKER_URL, el despliegue del Worker (wrangler), o la consola para más detalle.';
+      el.textContent = motivo === 'cargando…' ? 'Cargando los datos de ' + codigo + '…' : 'No se han podido cargar los datos de ' + codigo + ' desde el Sheet (' + motivo + '). Sin backend no hay datos que mostrar — revisa WORKER_URL, el despliegue del Worker (wrangler), o la consola para más detalle.';
     }
   }
 }
@@ -1715,8 +1758,8 @@ function actualizarAvisoSeccionesFaltantes_(codigo) {
   const faltan = STATE[codigo].seccionesFaltantes || [];
   if (faltan.length === 0) { el.style.display = 'none'; return; }
   el.style.display = 'block';
-  el.textContent = 'A ' + codigo + ' le falta en el Sheet la sección ' + faltan.join(' y ') +
-    ' — los campos correspondientes se ven normales, pero no se van a guardar hasta que añadas ese bloque en la pestaña (mismo formato que en las demás promociones).';
+  el.textContent = 'A ' + codigo + ' le falta en el Sheet ' + (faltan.length > 1 ? 'los bloques ' : 'el bloque ') + faltan.join(', ') +
+    '. Los campos correspondientes se ven normales, pero no se van a guardar hasta que lo añadas en la pestaña, con el mismo formato que en las demás promociones.';
 }
 
 // Convierte "VILLA 1, VILLA 2" en ['v0','v1'] comparando contra los nombres
@@ -1734,6 +1777,13 @@ function nombresAIds_(elementos, st) {
     console.warn('[decenales] elemento "' + nombre + '" no reconocido al traducir fases/entradas');
     return null;
   }).filter(Boolean);
+}
+
+// El campo de fecha solo entiende 2026-06-19. Si alguien escribe 19/6/2026 a
+// mano en el Sheet, se convierte; antes salía vacía.
+function fechaIso_(v) {
+  const s = String(v || '').trim(), m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(s);
+  return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : s.slice(0, 10);
 }
 
 // Única función que rellena STATE — el Sheet es la única fuente, así que
@@ -1780,6 +1830,10 @@ function aplicarDatosBackend_(codigo, d) {
   st.seccionesFaltantes = [];
   if (!(d.PARAMETROS_DECENAL || []).length) st.seccionesFaltantes.push('PARÁMETROS DECENAL');
   if (!(d.PARAMETROS_OCT || []).length) st.seccionesFaltantes.push('PARÁMETROS OCT');
+  // El Worker dice qué bloques no existen en la pestaña. Un bloque que existe
+  // pero está vacío no es un fallo.
+  [['FASES', 'FASES PEM'], ['ENTRADAS', 'ENTRADAS EN COBERTURA (decenal)'], ['PAGOS', 'PAGOS REALES (decenal)']]
+    .forEach(([k, etq]) => { if ((d.faltan || []).includes(k)) st.seccionesFaltantes.push(etq); });
 
   st.fases = (d.FASES || []).map(f => ({ nombre: f.nombre, marcados: nombresAIds_(f.elementos, st) }));
 
@@ -1789,7 +1843,7 @@ function aplicarDatosBackend_(codigo, d) {
   const resto = pagos.slice(1);
   st.entregaCuenta = primero ? {
     concepto: primero.concepto || 'ENTREGA A CUENTA',
-    fecha: primero.fecha ? String(primero.fecha).slice(0, 10) : '',
+    fecha: fechaIso_(primero.fecha),
     primaReal: Number(primero.primaReal) || 0,
     ipsTasas: Number(primero.ipsTasas) || 0
   } : { concepto: 'ENTREGA A CUENTA', fecha: '', primaReal: 0, ipsTasas: 0 };
@@ -1804,7 +1858,7 @@ function aplicarDatosBackend_(codigo, d) {
     return {
       nombre: e.nombre, marcados: e.marcados,
       pagoConcepto: p.concepto || e.nombre,
-      pagoFecha: p.fecha ? String(p.fecha).slice(0, 10) : '',
+      pagoFecha: fechaIso_(p.fecha),
       pagoPrimaReal: Number(p.primaReal) || 0,
       pagoIpsTasas: Number(p.ipsTasas) || 0
     };
