@@ -34,7 +34,7 @@
   /* TABLE */
   .extras-table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
   .extras-table th { font-family: 'Roboto', sans-serif; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate-gray); text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--border); font-weight: 400; white-space: nowrap; }
-  .extras-table th.tr { text-align: right; width: 140px; }
+  .extras-table th.tr { text-align: right; width: 210px; }
   .extras-table td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
   .extras-table tr:last-child td { border-bottom: none; }
   .extras-table tr:hover td { background: var(--off-white); }
@@ -64,6 +64,19 @@
   @media (max-width: 768px) {
     main { padding-left: 16px; padding-right: 16px; }
     .step-nav { padding: 0 16px; }
+  }
+
+  /* MÓVIL: el precio al lado del nombre y las notas debajo; así no hay que arrastrar la tabla */
+  @media (max-width: 640px) {
+    .extras-table, .extras-table thead, .extras-table tbody { display: block; }
+    .extras-table tr { display: grid; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--border); padding: 10px 0; }
+    .extras-table tbody tr:last-child { border-bottom: none; }
+    .extras-table th, .extras-table td { border-bottom: none; padding: 0; }
+    .extras-table th:nth-child(2), .extras-table th:nth-child(3), .extras-table td.vacio { display: none; }
+    .extras-table th.tr { width: auto; }
+    .extras-table td:nth-child(1) { grid-column: 1; grid-row: 1; padding-right: 16px; }
+    .extras-table td:nth-child(4) { grid-column: 2; grid-row: 1; white-space: nowrap; }
+    .extras-table td:nth-child(2), .extras-table td:nth-child(3) { grid-column: 1 / -1; margin-top: 4px; }
   }
 
   /* ── LOGIN ── */
@@ -195,6 +208,10 @@ function cerrarSesion() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // La tecla Intro entra igual que el botón «Acceder»
+  ['login-user', 'login-pass'].forEach(id => document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !document.getElementById('login-btn').disabled) doLogin();
+  }));
   intentarSesionGuardada().then(entrado => { if (entrado) mostrarAppTrasLogin(); });
 });
 
@@ -506,7 +523,7 @@ function buildDOM() {
       <th>${LANG==='es'?'Descripción':'Description'}</th>
       <th>${LANG==='es'?'Notas':'Notes'}</th>
       <th>${LANG==='es'?'Notas extra':'Extra notes'}</th>
-      <th class="tr">${LANG==='es'?'Precio unit. (€)':'Unit price (€)'}</th>
+      <th class="tr">${LANG==='es'?'Precio unit. sin IVA (€)':'Unit price excl. VAT (€)'}</th>
     </tr></thead>`;
 
     let rowsHTML = '';
@@ -526,8 +543,8 @@ function buildDOM() {
             return `<div class="extra-subline">↳ ${sname}${sdesc ? `<span class="extra-desc" style="display:inline;margin-left:6px;">${sdesc}</span>` : ''}</div>`;
           }).join('') : ''}
         </td>
-        <td><span class="extra-desc">${desc || '—'}</span></td>
-        <td><span class="extra-comment">${comment || '—'}</span></td>
+        <td${desc ? '' : ' class="vacio"'}><span class="extra-desc">${desc || '—'}</span></td>
+        <td${comment ? '' : ' class="vacio"'}><span class="extra-comment">${comment || '—'}</span></td>
         <td>
           <span class="extra-price ${isConsultar?'consultar':''}">
             ${isConsultar ? (LANG==='es'?'Consultar precio':'Price on request') : fmtEur(item.price)}
@@ -564,6 +581,7 @@ function goTo(n) {
   currentStep = n;
   sendHeight();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.parent.postMessage({ scrollTop: true }, '*');  // dentro de Webflow (bloque Embed modelo B) sube el marco
 }
 function next(step) { goTo(step + 1); }
 function prev(step) { goTo(step - 1); }
