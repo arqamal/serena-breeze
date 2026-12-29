@@ -753,6 +753,8 @@
 
   /* Login */
   #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  #login.seguir { min-height: 0; padding-top: 40px; }
+  .login-box p { margin: 0; line-height: 1.5; }
   .login-box { width: 100%; max-width: 380px; padding: 40px 32px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 16px; }
   .login-logo { font-family: 'Oswald', sans-serif; font-size: 18px; letter-spacing: 3px; text-transform: uppercase; color: var(--black); }
   .login-sub { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--slate); margin-bottom: 16px; }
@@ -777,6 +779,14 @@
     <button class="enviar" id="l-btn" type="submit">Acceder →</button>
     <div class="error" id="l-error" role="alert"></div>
   </form>
+  <div class="login-box oculto" id="sin-conexion" role="alert">
+    <div>
+      <div class="login-logo">Serena Breeze</div>
+      <div class="login-sub">Coordinación de obra · Uso interno</div>
+    </div>
+    <p>No hay conexión con el servidor. Comprueba la cobertura y pulsa «Reintentar».</p>
+    <button class="enviar" id="reintentar" type="button">Reintentar</button>
+  </div>
 </div>
 
 <div id="app" class="app oculto">
@@ -1129,7 +1139,7 @@ const MENSAJES = {
   forma_pago_invalida: 'Elige la forma de pago de la lista.',
   condiciones_invalidas: 'Revisa las obras y condiciones de pago.',
   condicion_no_encontrada: 'Alguien ha cambiado las obras de este contacto mientras lo editabas. Pulsa «Actualizar» y vuelve a abrirlo.',
-  falta_estructura: 'Falta la pestaña Condiciones en la Sheet: hay que ejecutar importarProveedores() en Apps Script.',
+  falta_estructura: 'Falta una pestaña o una columna en la Sheet: hay que ejecutar crearEstructuraObras() en Apps Script.',
   falta_fecha_fin: 'Pon la fecha prevista de fin.',
   fin_antes_inicio: 'La fecha de fin no puede ser anterior a la de inicio.',
   fin_real_antes_inicio: 'El día en que terminó no puede ser anterior al día en que empezó.',
@@ -1183,9 +1193,8 @@ let fotoDestino = null;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const verdadero = (v) => v === true || ['true', '1', 'sí', 'si', 'x'].indexOf(String(v ?? '').trim().toLowerCase()) !== -1;
-const mensaje = (r) => r.motivo === 'falta_estructura' && r.detalle === '_reglas_project' ? 'Falta preparar la Sheet para la planificación: hay que ejecutar actualizarPlanificacion() en Apps Script.'
-  : r.motivo === 'falta_estructura' && r.detalle === 'Fechas' ? 'Faltan las fechas en la Sheet: hay que ejecutar importarFechas() en Apps Script.'
-  : r.motivo === 'falta_estructura' && r.detalle === '_reglas_project' ? 'Falta la pestaña _reglas_project en la Sheet: ejecuta actualizarPlanificacion() en Apps Script.'
+const mensaje = (r) => r.motivo === 'falta_estructura' && r.detalle === '_reglas_project' ? 'Falta la pestaña _reglas_project en la Sheet: hay que ejecutar crearEstructuraObras() en Apps Script.'
+  : r.motivo === 'falta_estructura' && r.detalle === 'Fechas' ? 'Falta la pestaña Fechas en la Sheet: hay que ejecutar crearEstructuraObras() en Apps Script.'
   : r.motivo === 'falta_estructura' && r.detalle === 'vinculo_project' ? 'Faltan las columnas del vínculo con Project en la Sheet: ejecuta crearEstructuraObras() en Apps Script.'
   : r.motivo === 'reglas_contradictorias' && r.detalle ? MENSAJES.reglas_contradictorias + ': ' + r.detalle + '.'
   : MENSAJES[r.motivo] ? MENSAJES[r.motivo] + ((r.motivo === 'cif_duplicado' || r.motivo === 'solo_planificados' || r.motivo === 'envio_fallido') && r.detalle ? ': ' + r.detalle + '.' : (r.motivo === 'solo_planificados' || r.motivo === 'envio_fallido') ? '.' : '')
@@ -1194,7 +1203,7 @@ const puede = (p) => !!(S && S.permisos.indexOf(p) !== -1);
 
 // ─── API ────────────────────────────────────────────────────────────
 // Sin cabecera Content-Type: el navegador lo manda como texto y no hace preflight.
-async function api(accion, extra) {
+async function api(accion, extra, repetida) {
   const cuerpo = Object.assign({ accion }, extra || {});
   if (accion !== 'login') cuerpo.token = S && S.token;
   let r;
@@ -1205,6 +1214,7 @@ async function api(accion, extra) {
     return { ok: false, motivo: 'red', detalle: 'Sin conexión con el servidor. Comprueba la cobertura y vuelve a intentarlo.' };
   }
   if (r && r.ok && r.lote) avisoDeshacer(accion, r);
+  if (!r.ok && accion !== 'login' && r.motivo === 'token_invalido' && !repetida) { await volverAEntrar(); return api(accion, extra, true); }
   if (!r.ok && accion !== 'login' && (r.motivo === 'token_invalido' || r.motivo === 'sin_acceso' || r.motivo === 'sin_rol')) {
     localStorage.removeItem(CLAVE_TOKEN);
     alert(r.motivo === 'token_invalido' ? 'La sesión ha caducado. Vuelve a entrar.' : (MENSAJES[r.motivo] || 'Sin acceso.'));
@@ -1215,16 +1225,60 @@ async function api(accion, extra) {
 
 // ─── LOGIN ──────────────────────────────────────────────────────────
 async function arrancar() {
+  $('sin-conexion').classList.add('oculto');
   for (const clave of [CLAVE_TOKEN].concat(CLAVES_TOKEN_COMUNES)) {
     const t = localStorage.getItem(clave);
     if (!t) continue;
     const r = await api('login', { herramienta: 'obra', token: t });
-    if (r.ok) { entrar(r); return; }
+    if (r.ok) { $('login').classList.add('oculto'); entrar(r); return; }
+    // Sin cobertura, o con el servidor fallando, la sesión sigue valiendo: no se borra y se puede reintentar
+    if (r.motivo === 'red' || r.motivo === 'error') {
+      $('login').classList.remove('oculto'); $('form-login').classList.add('oculto'); $('sin-conexion').classList.remove('oculto');
+      enviarAltura();
+      return;
+    }
     if (clave === CLAVE_TOKEN) localStorage.removeItem(CLAVE_TOKEN);
   }
-  $('login').classList.remove('oculto');
+  $('login').classList.remove('oculto'); $('form-login').classList.remove('oculto');
   $('l-usuario').focus();
   enviarAltura();
+}
+
+$('reintentar').addEventListener('click', arrancar);
+window.addEventListener('online', () => { if (!$('sin-conexion').classList.contains('oculto')) arrancar(); });
+
+// La sesión dura 12 horas. Si caduca con la página abierta se pide la contraseña aquí mismo y se sigue con lo que se
+// estaba haciendo: recargar la página borraría lo que se estuviera escribiendo y las fotos elegidas.
+let VOLVER = null;   // { promesa, seguir } mientras se espera
+function volverAEntrar() {
+  if (VOLVER) return VOLVER.promesa;
+  VOLVER = {};
+  VOLVER.promesa = new Promise(ok => { VOLVER.seguir = ok; });
+  (async () => {
+    // Quizá ya ha entrado en otra pestaña o en otra herramienta
+    for (const clave of [CLAVE_TOKEN].concat(CLAVES_TOKEN_COMUNES)) {
+      const t = localStorage.getItem(clave);
+      if (!t || t === S.token) continue;
+      const r = await api('login', { herramienta: 'obra', token: t });
+      if (r.ok && r.usuario === S.usuario) { sesionRenovada(r); return; }
+    }
+    $('app').classList.add('oculto');
+    $('login').classList.remove('oculto'); $('login').classList.add('seguir'); $('form-login').classList.remove('oculto');
+    $('l-usuario').value = S.usuario; $('l-usuario').readOnly = true; $('l-pass').value = '';
+    $('l-error').textContent = 'La sesión ha caducado. Pon la contraseña para seguir donde estabas: no se pierde nada de lo que has escrito.';
+    enviarAltura();
+    $('l-pass').focus();
+  })();
+  return VOLVER.promesa;
+}
+function sesionRenovada(r) {
+  S.token = r.token; S.token_archivos = r.token_archivos;
+  localStorage.setItem(CLAVE_TOKEN, r.token);
+  $('login').classList.add('oculto'); $('login').classList.remove('seguir'); $('app').classList.remove('oculto');
+  $('l-usuario').readOnly = false; $('l-pass').value = ''; $('l-error').textContent = '';
+  enviarAltura();
+  const v = VOLVER; VOLVER = null;
+  v.seguir();
 }
 
 $('form-login').addEventListener('submit', async (e) => {
@@ -1237,7 +1291,7 @@ $('form-login').addEventListener('submit', async (e) => {
   const r = await api('login', { herramienta: 'obra', usuario, pass });
   btn.disabled = false; btn.textContent = 'Acceder →';
   if (!r.ok) { err.textContent = r.motivo === 'red' ? r.detalle : (MENSAJES[r.motivo] || 'No se ha podido entrar.'); return; }
-  entrar(r);
+  if (VOLVER) sesionRenovada(r); else entrar(r);
 });
 
 $('salir').addEventListener('click', () => {
@@ -1385,7 +1439,7 @@ window.addEventListener('resize', () => {
 
 async function cargarDatos() {
   const r = await api('datos');
-  if (!r.ok) { $('cargando').textContent = mensaje(r); throw new Error(r.motivo); }
+  if (!r.ok) { $('cargando').textContent = r.motivo === 'red' ? 'Sin conexión con el servidor. Comprueba la cobertura y recarga la página.' : mensaje(r); throw new Error(r.motivo); }
   D = r;
 }
 
@@ -2382,7 +2436,8 @@ function ordenZona(promo, z) { if (esTodasVillas(z)) return -1; const i = (S.lis
 // Fotos de Drive: se ven a través del Worker (la carpeta no es pública)
 function listaFotos(v) { return String(v || '').split('\n').map(s => s.trim()).filter(Boolean); }
 function idDrive(u) { const m = /\/d\/([A-Za-z0-9_-]+)/.exec(String(u)) || /[?&]id=([A-Za-z0-9_-]+)/.exec(String(u)); return m ? m[1] : ''; }
-function urlArchivo(u) { const id = idDrive(u); return id ? API_URL + '/archivo?id=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(S.token) : ''; }
+// En la dirección va una llave que solo sirve para ver archivos, no la de la sesión: esa dirección se puede copiar y mandar
+function urlArchivo(u) { const id = idDrive(u); return id ? API_URL + '/archivo?id=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(S.token_archivos || S.token) : ''; }
 function miniaturas(v, quitar) {
   const fotos = listaFotos(v);
   if (!fotos.length) return '';
@@ -3230,7 +3285,7 @@ function dfEnFiltro(p, actas) {
 const MENSAJES_DF = {
   acta_invalida: 'El archivo no es un acta de la dirección facultativa',
   acta_ya_importada: 'Esa acta ya está importada',
-  acta_anterior: 'Ya hay importada un acta más reciente (la nº {d}): no se puede importar una anterior encima. Si se van a volver a importar todas desde el Word, antes hay que ejecutar reiniciarDF() en Apps Script.',
+  acta_anterior: 'Ya hay importada un acta más reciente (la nº {d}): no se puede importar una anterior encima. Si esa se importó mal, antes hay que deshacerla en «Historial».',
   faltan_resoluciones: 'Falta decidir en algún punto dudoso si es el mismo o uno nuevo.',
   enlace_repetido: 'Has elegido el mismo punto ({d}) para dos del acta: cada uno solo puede ser el mismo que uno.',
   sin_cambios: 'No has cambiado nada.',
